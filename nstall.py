@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-import flask, flask_caching, flask_limiter, flask_limiter.util as util, glob, json, logging, logli, os, re, urllib.parse, urllib.request, yaml
+import flask, flask_caching, flask_limiter, flask_limiter.util as util, glob, json, logging, logli, os, sys, urllib.parse, urllib.request, yaml
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 app = flask.Flask(__name__)
@@ -8,9 +8,9 @@ logli.setup("nstall")
 cache = flask_caching.Cache(app, config={"CACHE_TYPE": "SimpleCache", "CACHE_DEFAULT_TIMEOUT": 600})  # 10 minutes
 limiter = flask_limiter.Limiter(key_func=util.get_remote_address, app=app, storage_uri="memory://")
 apps = yaml.safe_load(open(os.path.join(app.root_path, "apps.yml")))  # the whole "database"
-PROPS = {"brew": "P8443", "winget": "P12025", "choco": "P10766", "msstore": "P5885", "snap": "P4435", "flatpak": "P4655", "apt": "P3473", "pacman": "P3454",
-         "dnf": "P3463", "apk": "P9045", "pkg": "P7427", "appstore": "P3861", "play": "P3418", "fdroid": "P3597"}  # manager -> wikidata property
-SAFE = re.compile(r"[A-Za-z0-9]([\w.+-]*[A-Za-z0-9])?(/[A-Za-z0-9]([\w.+-]*[A-Za-z0-9])?)?")  # the "/" only for freebsd ports  # wikidata is world-editable and the cli runs these ids
+PROPS = {  # only for proposals (./nstall.py Q698) - what gets installed is pinned in apps.yml
+         "brew": "P8443", "winget": "P12025", "choco": "P10766", "msstore": "P5885", "snap": "P4435", "flatpak": "P4655", "apt": "P3473", "pacman": "P3454",
+         "dnf": "P3463", "apk": "P9045", "pkg": "P7427", "appstore": "P3861", "play": "P3418", "fdroid": "P3597"}
 SYSTEMS = ("windows", "macos", "linux", "freebsd", "android", "ios")
 COMMONS = "https://commons.wikimedia.org/wiki/Special:FilePath/"
 logging.info("boot")
@@ -39,11 +39,9 @@ def info(name, lang="en", system="linux", theme="light"):
         found = sorted(entity["claims"].get(prop, []), key=lambda c: c["rank"] != "preferred")
         return [c["mainsnak"]["datavalue"]["value"] for c in found if c["rank"] != "deprecated" and "datavalue" in c["mainsnak"]]
     commons = lambda prop: COMMONS + urllib.parse.quote(claims(prop)[0].replace(" ", "_")) + "?width=1600" if claims(prop) else None
-    packages = {m: v[0] for m, p in PROPS.items() if (v := [i for i in claims(p) if SAFE.fullmatch(i) and ("/" not in i or m == "pkg")])}
-    packages.update({m: str(v) for m, v in (conf.get("packages") or {}).items()})
     return {"name": name, "qid": conf["qid"], "title": conf.get("title") or text("labels"), "slogan": conf.get("slogan") or text("descriptions"),
             "image": shot(name, system, theme, lang) or commons("P18"), "logo": commons("P154"), "homepage": (claims("P856") or [None])[0],
-            "packages": packages}
+            "packages": {m: str(p) for m, p in (conf.get("packages") or {}).items()}}  # pinned, never live from wikidata
 
 
 def visitor():
@@ -134,4 +132,9 @@ small, small a { color: var(--dim) }
 """
 
 if __name__ == "__main__":
-    app.run(port=8080, debug=True)
+    if len(sys.argv) > 1:  # ./nstall.py Q698: what wikidata proposes for apps.yml. review it before pasting
+        claims = wikidata(sys.argv[1])["claims"]
+        found = {m: [c["mainsnak"]["datavalue"]["value"] for c in claims.get(p, []) if "datavalue" in c["mainsnak"]] for m, p in PROPS.items()}
+        print(yaml.safe_dump({"name": {"qid": sys.argv[1], "packages": {m: v[0] for m, v in sorted(found.items()) if v}}}, sort_keys=False))
+    else:
+        app.run(port=8080, debug=True)

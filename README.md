@@ -19,7 +19,7 @@ nstall gui              # a window instead of a terminal
 
 ## add an app
 
-one entry in `apps.yml`: name and wikidata item. `packages`, `title` and `slogan` override wikidata where it is missing or wrong (homebrew casks, scoop).
+`./nstall.py Q698` prints what wikidata proposes for an item. review it, add what wikidata lacks (homebrew casks, scoop) and paste it into `apps.yml`. `title` and `slogan` override wikidata.
 
 own screenshots go to `shots/<app>/<os>-<light|dark>-<lang>.png` (os: windows, macos, linux, android, ios). less specific names (`macos-dark.png`, `macos.png`, `dark.png`) are the fallback, then the wikidata picture.
 
@@ -42,9 +42,9 @@ Secrets come from 1password (`op signin`), see `.kamal/secrets`. DNS: `nstall.it
 
 - website: 131 lines in `nstall.py`, cli and gui: 193 lines in `cli/nstall.py`
 - no database: `apps.yml` is all there is
-- every name, slogan, picture and package id comes live from wikidata, cached in memory for 10 minutes
+- every name, slogan and picture comes live from wikidata, cached in memory for 10 minutes
 - no javascript: os and language are read from the request, dark/light is a `<picture>` media query
 - the cli only knows how to talk to installers; which package is which comes from the api
 - gui is plain tkinter, no extra dependency
-- package ids from wikidata are checked against a strict pattern, because the cli runs them
+- package ids are pinned in `apps.yml`: wikidata is world-editable, so it only proposes, a human pastes
 - rate-limited, lossy UDP logging to logli

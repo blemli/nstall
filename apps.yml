@@ -1,44 +1,198 @@
-# name: wikidata item. everything else comes from wikidata, cached for 10 minutes.
-# packages / title / slogan override wikidata where it is missing or wrong.
+# name: wikidata item + pinned package id per installer. only these ids are ever installed.
+# name, slogan and picture come live from wikidata (cached 10 minutes); title / slogan here override them.
+# new app: ./nstall.py Q698 prints what wikidata proposes - review it, then paste it here.
 firefox:
   qid: Q698
-  packages: {brew: --cask firefox, scoop: extras/firefox, play: org.mozilla.firefox, fdroid: org.mozilla.fennec_fdroid}
+  packages:
+    apk: firefox
+    appstore: '989804926'
+    apt: firefox
+    brew: --cask firefox
+    choco: firefox
+    dnf: firefox
+    fdroid: org.mozilla.fennec_fdroid
+    flatpak: org.mozilla.firefox
+    msstore: 9nzvdkpmr9rd
+    pacman: firefox
+    pkg: www/firefox
+    play: org.mozilla.firefox
+    scoop: extras/firefox
+    snap: firefox
+    winget: Mozilla.Firefox
 thunderbird:
   qid: Q483604
-  packages: {brew: --cask thunderbird, scoop: extras/thunderbird}
+  packages:
+    apt: thunderbird
+    brew: --cask thunderbird
+    choco: thunderbird
+    dnf: thunderbird
+    fdroid: net.thunderbird.android
+    flatpak: org.mozilla.Thunderbird
+    pacman: thunderbird
+    pkg: mail/thunderbird
+    play: net.thunderbird.android
+    scoop: extras/thunderbird
+    snap: thunderbird
+mailspring:
+  qid: Q47487583
+  title: Mailspring
+  packages:
+    brew: --cask mailspring
+    choco: mailspring
+    flatpak: com.getmailspring.Mailspring
+    scoop: extras/mailspring
+    snap: mailspring
 vlc:
   qid: Q171477
-  packages: {brew: --cask vlc, scoop: extras/vlc}
+  packages:
+    appstore: '650377962'
+    apt: vlc
+    brew: --cask vlc
+    choco: vlc
+    fdroid: org.videolan.vlc
+    flatpak: org.videolan.VLC
+    msstore: 9nblggh4vvnh
+    pacman: vlc
+    pkg: multimedia/vlc
+    play: org.videolan.vlc
+    scoop: extras/vlc
+    snap: vlc
 gimp:
   qid: Q8038
-  packages: {brew: --cask gimp, scoop: extras/gimp}
+  packages:
+    apk: gimp
+    apt: gimp
+    brew: --cask gimp
+    choco: gimp
+    dnf: gimp
+    flatpak: org.gimp.GIMP
+    pacman: gimp
+    pkg: graphics/gimp-app
+    scoop: extras/gimp
+    snap: gimp
+    winget: GIMP.GIMP
 inkscape:
   qid: Q8041
-  packages: {brew: --cask inkscape, scoop: extras/inkscape}
+  packages:
+    apt: inkscape
+    brew: --cask inkscape
+    choco: InkScape
+    dnf: inkscape
+    flatpak: org.inkscape.Inkscape
+    pacman: inkscape
+    pkg: graphics/inkscape
+    scoop: extras/inkscape
+    snap: inkscape
 krita:
   qid: Q604945
-  packages: {brew: --cask krita, scoop: extras/krita}
+  packages:
+    apt: krita
+    brew: --cask krita
+    choco: krita
+    dnf: krita
+    flatpak: org.kde.krita
+    pacman: krita
+    pkg: graphics/krita
+    scoop: extras/krita
+    snap: krita
+    winget: KDE.Krita
 blender:
   qid: Q173136
-  packages: {brew: --cask blender, scoop: extras/blender}
+  packages:
+    apt: blender
+    brew: --cask blender
+    choco: blender
+    dnf: blender
+    flatpak: org.blender.Blender
+    msstore: 9pp3c07gtvrh
+    pacman: blender
+    pkg: graphics/blender
+    scoop: extras/blender
+    snap: blender
+    winget: BlenderFoundation.Blender
 libreoffice:
   qid: Q10135
-  packages: {brew: --cask libreoffice, scoop: extras/libreoffice}
+  packages:
+    apk: libreoffice
+    appstore: '1630474372'
+    apt: libreoffice
+    brew: --cask libreoffice
+    choco: libreoffice-fresh
+    dnf: libreoffice
+    fdroid: org.documentfoundation.libreoffice
+    flatpak: org.libreoffice.LibreOffice
+    msstore: 9pb80dcfp83w
+    pacman: libreoffice-still
+    pkg: editors/libreoffice
+    play: org.documentfoundation.libreoffice
+    scoop: extras/libreoffice
+    snap: libreoffice
+    winget: TheDocumentFoundation.LibreOffice
 audacity:
   qid: Q191782
-  packages: {brew: --cask audacity, scoop: extras/audacity}
+  packages:
+    apt: audacity
+    brew: --cask audacity
+    choco: audacity
+    dnf: audacity
+    flatpak: org.audacityteam.Audacity
+    msstore: xp8k0j757hhrdw
+    pacman: audacity
+    pkg: audio/audacity
+    scoop: extras/audacity
+    snap: audacity
+    winget: Audacity.Audacity
 obs:
   qid: Q21707789
-  packages: {brew: --cask obs, scoop: extras/obs-studio}
+  packages:
+    apt: obs-studio
+    brew: --cask obs
+    choco: obs-studio.install
+    flatpak: com.obsproject.Studio
+    msstore: xpffh613w8v6lv
+    pacman: obs-studio
+    pkg: multimedia/obs-studio
+    scoop: extras/obs-studio
+    snap: obs-studio
+    winget: OBSProject.OBSStudio
 signal:
   qid: Q19718090
-  packages: {brew: --cask signal, scoop: extras/signal}
+  packages:
+    appstore: '874139669'
+    brew: --cask signal
+    choco: signal
+    flatpak: org.signal.Signal
+    pacman: signal-desktop
+    play: org.thoughtcrime.securesms
+    scoop: extras/signal
+    snap: signal-desktop
+    winget: OpenWhisperSystems.Signal
 vscode:
   qid: Q19841877
-  packages: {brew: --cask visual-studio-code, scoop: extras/vscode}
+  packages:
+    brew: --cask visual-studio-code
+    choco: vscode
+    flatpak: com.visualstudio.code
+    pacman: code
+    pkg: editors/vscode
+    scoop: extras/vscode
+    snap: code
+    winget: Microsoft.VisualStudioCode
 keepassxc:
   qid: Q28974968
-  packages: {brew: --cask keepassxc, scoop: extras/keepassxc}
+  packages:
+    brew: --cask keepassxc
+    choco: keepassxc
+    dnf: keepassxc
+    flatpak: org.keepassxc.KeePassXC
+    pacman: keepassxc
+    pkg: security/keepassxc
+    scoop: extras/keepassxc
+    snap: keepassxc
 7zip:
   qid: Q215051
-  packages: {brew: sevenzip, scoop: 7zip}
+  packages:
+    brew: sevenzip
+    choco: 7zip
+    scoop: 7zip
+    winget: 7zip.7zip
