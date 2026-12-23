@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-import email.message, flask, flask_caching, flask_limiter, flask_limiter.util as util, glob, json, logging, logli, os, re, smtplib, ssl, sys, threading, time, urllib.parse, urllib.request, yaml
+import flask, flask_caching, flask_limiter, flask_limiter.util as util, glob, json, logging, logli, os, re, sys, threading, time, urllib.parse, urllib.request, yaml
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 app = flask.Flask(__name__)
@@ -140,19 +140,6 @@ def drift(seen, now, t):
     return news
 
 
-def mail(subject, body):
-    smtp = {k: os.environ.get("SMTP_" + k) for k in ("HOST", "USER", "PASS", "TO")}
-    if not all(smtp.values()):
-        return logging.warning("no smtp, not mailed: %s | %s", subject, body.replace("\n", " | "))
-    m = email.message.EmailMessage()
-    m["From"], m["To"], m["Subject"] = smtp["USER"], smtp["TO"], subject
-    m.set_content(body)
-    with smtplib.SMTP(smtp["HOST"], 587, timeout=60) as s:
-        s.starttls(context=ssl.create_default_context())  # checks the mail server's certificate
-        s.login(smtp["USER"], smtp["PASS"])
-        s.send_message(m)
-
-
 def watch():
     """every 6 hours: did wikidata change an installer id? what it said last is in watch.json, the only state there is"""
     path = os.path.join("/data" if os.access("/data", os.W_OK) else app.root_path, "watch.json")
@@ -167,7 +154,8 @@ def watch():
             json.dump(seen, open(path, "w"))
             if news:
                 pinned = lambda line: (apps[line.split()[0]].get("packages") or {}).get(line.split()[1].rstrip(":"), "nothing")
-                mail(f"nstall: wikidata changed {len(news)} installer id{'s' * (len(news) > 1)}", "\n".join(f"{l}   (apps.yml pins: {pinned(l)})" for l in news) + "\n\nreview and adjust apps.yml if wikidata is right.")
+                for l in news:
+                    logging.warning("wikidata changed %s   (apps.yml pins: %s) - review and adjust apps.yml if wikidata is right", l, pinned(l))
         except Exception:
             logging.exception("watch")
         time.sleep(6 * 3600)

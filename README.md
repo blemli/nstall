@@ -34,7 +34,7 @@ own screenshots go to `shots/<app>/<os>-<light|dark>-<lang>.png` (os: windows, m
 
 ## watching wikidata
 
-every 6 hours the app compares wikidata's installer ids with what it saw last (`/data/watch.json`). an id that changed and stayed changed for two days is mailed from info@nstall.it, with what `apps.yml` pins next to it. nothing changes by itself.
+every 6 hours the app compares wikidata's installer ids with what it saw last (`/data/watch.json`). an id that changed and stayed changed for two days is logged to logli as a warning, with what `apps.yml` pins next to it. nothing changes by itself.
 
 ## web apps
 

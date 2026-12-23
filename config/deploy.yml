@@ -11,12 +11,8 @@ proxy:
 registry:
   server: localhost:5555
 env:
-  clear:
-    SMTP_HOST: server59.hostfactory.ch
-    SMTP_USER: info@nstall.it
   secret:
     - LOGLI_SECRET
-    # - SMTP_PASS   # and SMTP_TO: add both to .kamal/secrets once the info@nstall.it mailbox exists. until then drift is only logged
 builder:
   arch:
     - amd64
