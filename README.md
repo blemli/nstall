@@ -66,13 +66,13 @@ try it with the bruno collection in `bruno/`.
 ```bash
 gh repo clone blemli/nstall
 cd nstall
-kamal setup   # first time only, afterwards: kamal deploy
-kamal deploy -d staging   # staging.nstall.problem.li, first time: kamal setup -d staging
+kd staging      # or: kd production. then kamal deploys there
+kamal setup     # first time only, afterwards: kamal deploy
 ```
 
 try the cli against staging: `NSTALL_API=https://staging.nstall.problem.li/api nstall firefox -n`
 
-Secrets come from 1password (`op signin`), see `.kamal/secrets`. DNS: `nstall.it` A → webhost (185.66.109.77).
+Secrets come from 1password (`op signin`), see `.kamal/secrets-common`. DNS: `nstall.it` A → webhost (185.66.109.77), staging: CNAME `staging.nstall.problem.li` → `webhost.problem.li`.
 
 ## architecture
 

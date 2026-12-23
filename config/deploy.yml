@@ -1,12 +1,12 @@
 service: nstall
 image: blemli/nstall
+require_destination: true # never the bare base: kamal deploy -d staging | -d production
 servers:
   web:
     hosts:
       - 185.66.109.77
 proxy:
   ssl: true
-  host: nstall.it
   app_port: 8080
 registry:
   server: localhost:5555
@@ -17,8 +17,6 @@ env:
   secret:
     - LOGLI_SECRET
     # - SMTP_PASS   # and SMTP_TO: add both to .kamal/secrets once the info@nstall.it mailbox exists. until then drift is only logged
-volumes:
-  - "nstall_data:/data"   # watch.json: what wikidata said last
 builder:
   arch:
     - amd64

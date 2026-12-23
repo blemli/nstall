@@ -1,0 +1,5 @@
+# production: nstall.it. kamal deploy -d production
+proxy:
+  host: nstall.it
+volumes:
+  - "nstall_data:/data"   # watch.json: what wikidata said last
