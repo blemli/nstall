@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-import flask, flask_caching, flask_limiter, flask_limiter.util as util, glob, json, logging, logli, os, sys, urllib.parse, urllib.request, yaml
+import flask, flask_caching, flask_limiter, flask_limiter.util as util, glob, json, logging, logli, os, re, sys, urllib.parse, urllib.request, yaml
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 app = flask.Flask(__name__)
@@ -134,7 +134,13 @@ small, small a { color: var(--dim) }
 if __name__ == "__main__":
     if len(sys.argv) > 1:  # ./nstall.py Q698: what wikidata proposes for apps.yml. review it before pasting
         claims = wikidata(sys.argv[1])["claims"]
-        found = {m: [c["mainsnak"]["datavalue"]["value"] for c in claims.get(p, []) if "datavalue" in c["mainsnak"]] for m, p in PROPS.items()}
-        print(yaml.safe_dump({"name": {"qid": sys.argv[1], "packages": {m: v[0] for m, v in sorted(found.items()) if v}}}, sort_keys=False))
+        safe = re.compile(r"[A-Za-z0-9]([\w.+-]*[A-Za-z0-9])?(/[A-Za-z0-9]([\w.+-]*[A-Za-z0-9])?)?")  # nothing an installer could read as an option
+        found = {m: [c["mainsnak"]["datavalue"]["value"] for c in sorted(claims.get(p, []), key=lambda c: c["rank"] != "preferred")
+                     if c["rank"] != "deprecated" and "datavalue" in c["mainsnak"]] for m, p in sorted(PROPS.items())}
+        for m, ids in found.items():
+            if len(ids) > 1 or any(not safe.fullmatch(i) or ("/" in i and m != "pkg") for i in ids):
+                print(f"# {m}: check by hand, wikidata says {ids}")
+        found = {m: [i for i in ids if safe.fullmatch(i) and ("/" not in i or m == "pkg")] for m, ids in found.items()}
+        print(yaml.safe_dump({"name": {"qid": sys.argv[1], "packages": {m: v[0] for m, v in found.items() if v}}}, sort_keys=False))
     else:
         app.run(port=8080, debug=True)
