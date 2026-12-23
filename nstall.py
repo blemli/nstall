@@ -10,7 +10,7 @@ limiter = flask_limiter.Limiter(key_func=util.get_remote_address, app=app, stora
 apps = yaml.safe_load(open(os.path.join(app.root_path, "apps.yml")))  # the whole "database"
 PROPS = {"brew": "P8443", "winget": "P12025", "choco": "P10766", "msstore": "P5885", "snap": "P4435", "flatpak": "P4655", "apt": "P3473", "pacman": "P3454",
          "dnf": "P3463", "apk": "P9045", "pkg": "P7427", "appstore": "P3861", "play": "P3418", "fdroid": "P3597"}  # manager -> wikidata property
-SAFE = re.compile(r"[\w.+@][\w.+@/-]*")  # wikidata is world-editable and the cli runs these ids
+SAFE = re.compile(r"[A-Za-z0-9][\w.+-]*(/[A-Za-z0-9][\w.+-]*)?")  # the "/" only for freebsd ports  # wikidata is world-editable and the cli runs these ids
 SYSTEMS = ("windows", "macos", "linux", "freebsd", "android", "ios")
 COMMONS = "https://commons.wikimedia.org/wiki/Special:FilePath/"
 logging.info("boot")
@@ -39,7 +39,7 @@ def info(name, lang="en", system="linux", theme="light"):
         found = sorted(entity["claims"].get(prop, []), key=lambda c: c["rank"] != "preferred")
         return [c["mainsnak"]["datavalue"]["value"] for c in found if c["rank"] != "deprecated" and "datavalue" in c["mainsnak"]]
     commons = lambda prop: COMMONS + urllib.parse.quote(claims(prop)[0].replace(" ", "_")) + "?width=1600" if claims(prop) else None
-    packages = {m: v[0] for m, p in PROPS.items() if (v := [i for i in claims(p) if SAFE.fullmatch(i)])}
+    packages = {m: v[0] for m, p in PROPS.items() if (v := [i for i in claims(p) if SAFE.fullmatch(i) and ("/" not in i or m == "pkg")])}
     packages.update({m: str(v) for m, v in (conf.get("packages") or {}).items()})
     return {"name": name, "qid": conf["qid"], "title": conf.get("title") or text("labels"), "slogan": conf.get("slogan") or text("descriptions"),
             "image": shot(name, system, theme, lang) or commons("P18"), "logo": commons("P154"), "homepage": (claims("P856") or [None])[0],
