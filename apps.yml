@@ -1,0 +1,44 @@
+# name: wikidata item. everything else comes from wikidata, cached for 10 minutes.
+# packages / title / slogan override wikidata where it is missing or wrong.
+firefox:
+  qid: Q698
+  packages: {brew: --cask firefox, scoop: extras/firefox, play: org.mozilla.firefox, fdroid: org.mozilla.fennec_fdroid}
+thunderbird:
+  qid: Q483604
+  packages: {brew: --cask thunderbird, scoop: extras/thunderbird}
+vlc:
+  qid: Q171477
+  packages: {brew: --cask vlc, scoop: extras/vlc}
+gimp:
+  qid: Q8038
+  packages: {brew: --cask gimp, scoop: extras/gimp}
+inkscape:
+  qid: Q8041
+  packages: {brew: --cask inkscape, scoop: extras/inkscape}
+krita:
+  qid: Q604945
+  packages: {brew: --cask krita, scoop: extras/krita}
+blender:
+  qid: Q173136
+  packages: {brew: --cask blender, scoop: extras/blender}
+libreoffice:
+  qid: Q10135
+  packages: {brew: --cask libreoffice, scoop: extras/libreoffice}
+audacity:
+  qid: Q191782
+  packages: {brew: --cask audacity, scoop: extras/audacity}
+obs:
+  qid: Q21707789
+  packages: {brew: --cask obs, scoop: extras/obs-studio}
+signal:
+  qid: Q19718090
+  packages: {brew: --cask signal, scoop: extras/signal}
+vscode:
+  qid: Q19841877
+  packages: {brew: --cask visual-studio-code, scoop: extras/vscode}
+keepassxc:
+  qid: Q28974968
+  packages: {brew: --cask keepassxc, scoop: extras/keepassxc}
+7zip:
+  qid: Q215051
+  packages: {brew: sevenzip, scoop: 7zip}

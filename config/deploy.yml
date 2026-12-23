@@ -1,0 +1,29 @@
+service: nstall
+image: blemli/nstall
+servers:
+  web:
+    hosts:
+      - 185.66.109.77
+proxy:
+  ssl: true
+  host: nstall.it
+  app_port: 8080
+registry:
+  server: localhost:5555
+env:
+  secret:
+    - LOGLI_SECRET
+# persistent sqlite? uncomment:
+# volumes:
+#   - "nstall_data:/data"
+builder:
+  arch:
+    - amd64
+  remote: ssh://webhost
+ssh:
+  config: true
+  port: 2022
+  user: deploy
+aliases:
+  apps: server exec docker exec kamal-proxy kamal-proxy list
+  ssh: app exec -i sh
