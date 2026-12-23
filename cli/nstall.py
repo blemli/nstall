@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """nstall it. on every platform the same - wraps brew, scoop, winget, snap, flatpak, apt, the app stores ..."""
-import click, json, locale, os, shlex, shutil, subprocess, sys, threading, urllib.request, webbrowser
+import click, json, locale, os, re, shlex, shutil, subprocess, sys, threading, urllib.error, urllib.request, webbrowser
 
 API = os.environ.get("NSTALL_API", "https://nstall.it/api")
 MANAGERS = {  # manager: install, update, remove
     "brew": ("brew install {}", "brew upgrade {}", "brew uninstall {}"),
+    "mas": ("mas install {}", "mas upgrade {}", "mas uninstall {}"),  # mac app store, also iphone apps that run on a mac
     "scoop": ("scoop install {}", "scoop update {}", "scoop uninstall {}"),
     "winget": ("winget install -e --id {}", "winget upgrade -e --id {}", "winget uninstall -e --id {}"),
     "choco": ("choco install -y {}", "choco upgrade -y {}", "choco uninstall -y {}"),
@@ -18,18 +19,38 @@ MANAGERS = {  # manager: install, update, remove
 }
 STORES = {  # no command line there: open the store page
     "appstore": "https://apps.apple.com/app/id{}",
+    "mas": "macappstore://apps.apple.com/app/id{}",  # without the mas command: the app store itself
     "play": "https://play.google.com/store/apps/details?id={}",
     "fdroid": "https://f-droid.org/packages/{}",
     "msstore": "ms-windows-store://pdp/?ProductId={}",
+    "web": "{}",  # an app in the browser: its address
 }
 ORDER = {  # first one that is installed and knows the app wins
-    "macos": ["brew"],
+    "macos": ["brew", "mas"],
     "windows": ["scoop", "winget", "choco", "msstore"],
     "linux": ["snap", "flatpak", "apt", "pacman", "dnf", "apk"],
     "freebsd": ["pkg"],
     "android": ["fdroid", "play"],
     "ios": ["appstore"],
 }
+
+
+CONFIG = os.path.join(os.environ.get("APPDATA") or os.path.expanduser("~/.config"), "nstall.json")
+
+
+class Unknown(click.ClickException):  # nstall.it has no such app
+    pass
+
+
+class Offline(click.ClickException):  # nstall.it can't be reached
+    pass
+
+
+def config():
+    try:
+        return json.load(open(CONFIG))
+    except (OSError, ValueError):
+        return {}
 
 
 def system():
@@ -46,7 +67,8 @@ def fetch(path=""):
     try:
         return json.load(urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "nstall"}), timeout=15))
     except OSError as e:
-        raise click.ClickException(f"{API}{path}: {e}")
+        kind = Offline if not isinstance(e, urllib.error.HTTPError) else Unknown if e.code == 404 else click.ClickException
+        raise kind(f"{API}{path}: {e}")
 
 
 def theme():
@@ -57,17 +79,30 @@ def theme():
 
 def plan(app, action):
     """-> ("run", argv) or ("open", url) for the first usable manager"""
-    packages = fetch("/" + app)["packages"]
+    try:
+        packages = fetch("/" + app)["packages"]
+    except (Unknown, Offline) as e:  # not on nstall.it, or no nstall.it: hand the bare name to the first fallback installer there is (nstall config fallback brew)
+        for manager in config().get("fallback", []):
+            argv = shlex.split(MANAGERS[manager][action].format(app)) if manager in MANAGERS and re.fullmatch(r"[a-z0-9][a-z0-9._+-]*", app) else ["-"]
+            argv = argv[1:] if argv[0] == "sudo" and not (shutil.which("sudo") and os.geteuid()) else argv
+            if shutil.which(next(a for a in argv if a != "sudo")):  # the installer itself, not sudo
+                click.echo(f"{app}: {'nstall.it is not reachable' if isinstance(e, Offline) else 'not on nstall.it'}, falling back to {manager}", err=True)
+                return "run", argv
+        raise
     for manager in ORDER[system()]:
         if manager not in packages:
             continue
+        if manager in MANAGERS:
+            package = packages[manager] if action != 2 else packages[manager].split(" --")[0]  # "code --classic": snap remove knows no flags
+            argv = shlex.split(MANAGERS[manager][action].format(package))
+            if argv[0] == "sudo" and not (shutil.which("sudo") and os.geteuid()):
+                argv = argv[1:]
+            if shutil.which(next(a for a in argv if a != "sudo")):  # the installer itself, not sudo
+                return "run", argv
         if manager in STORES:
             return "open", STORES[manager].format(packages[manager])
-        argv = shlex.split(MANAGERS[manager][action].format(packages[manager]))
-        if argv[0] == "sudo" and not (shutil.which("sudo") and os.geteuid()):
-            argv = argv[1:]
-        if shutil.which(argv[0]):
-            return "run", argv
+    if "web" in packages:  # runs in every browser
+        return "open", packages["web"]
     raise click.ClickException(f"no installer for {app} on {system()} (knows: {', '.join(packages) or 'nothing'})")
 
 
@@ -83,6 +118,26 @@ def do(apps, action, dry=False, echo=click.echo):
             raise click.ClickException(f"{app} failed")
 
 
+def piped():
+    """app names from a piped list: .txt (one per line), .yml (- name, or name: as in apps.yml) or .json (array, or object keys)"""
+    text = sys.stdin.read()
+    try:
+        names = [str(n) for n in json.loads(text)]
+    except (ValueError, TypeError):
+        lines = [l.split("#")[0].rstrip() for l in text.splitlines()]
+        names = [l.strip().lstrip("- ").strip("\"':, ") for l in lines if l.strip() and (l.lstrip().startswith("-") or not l[0].isspace())]
+    return [n for n in names if n.replace("-", "").replace("_", "").isalnum()]
+
+
+def ask(question):
+    click.echo(question + " [y/N] ", nl=False)
+    try:
+        with open("CONIN$" if os.name == "nt" else "/dev/tty") as tty:  # stdin is the pipe, the person sits at the terminal
+            return tty.readline().strip().lower() in ("y", "yes", "j", "ja")
+    except OSError:
+        raise click.ClickException("nobody there to ask. add -y to go on without asking")
+
+
 class Default(click.Group):  # nstall firefox == nstall install firefox
     def resolve_command(self, ctx, args):
         return super().resolve_command(ctx, args if args[0] in self.commands else ["install"] + args)
@@ -92,9 +147,18 @@ dry = click.option("-n", "--dry-run", is_flag=True, help="only show what would r
 apps_arg = click.argument("apps", nargs=-1, required=True)
 
 
-@click.group(cls=Default, help=__doc__)
-def cli():
-    pass
+@click.group(cls=Default, help=__doc__, invoke_without_command=True)
+@click.option("-y", "--yes", is_flag=True, help="install a piped list without asking")
+@click.pass_context
+def cli(ctx, yes):
+    if ctx.invoked_subcommand:
+        return
+    if sys.stdin.isatty():
+        return click.echo(ctx.get_help())
+    apps = piped()  # nstall < stack.yml
+    do(apps, 0, dry=True)
+    if apps and (yes or ask(f"install these {len(apps)}?")):
+        do(apps, 0)
 
 
 @cli.command()
@@ -118,6 +182,38 @@ def remove(apps, dry_run):
     do(apps, 2, dry_run)
 
 
+@cli.command("set")
+@click.argument("name")
+@click.argument("action", type=click.Choice(["install", "update", "remove"]), default="install")
+@dry
+@click.option("-y", "--yes", is_flag=True, help="don't ask")
+def set_(name, action, dry_run, yes):
+    """install, update or remove a whole set, as in nstall.it/sets/<name>"""
+    apps, action = fetch("/sets/" + name), ["install", "update", "remove"].index(action)
+    do(apps, action, dry=True)
+    if not dry_run and (yes or ask(f"{['install', 'update', 'remove'][action]} these {len(apps)}?")):
+        do(apps, action)
+
+
+@cli.group("config", invoke_without_command=True)
+@click.pass_context
+def config_(ctx):
+    """show or change the settings"""
+    if not ctx.invoked_subcommand:
+        click.echo(f"{CONFIG}\nfallback: {' '.join(config().get('fallback', [])) or '-'}")
+
+
+@config_.command()
+@click.argument("installers", nargs=-1, type=click.Choice(list(MANAGERS)))
+@click.option("--off", is_flag=True, help="no fallback")
+def fallback(installers, off):
+    """installers to try, in this order, for a name nstall.it doesn't know: nstall config fallback brew"""
+    if installers or off:
+        os.makedirs(os.path.dirname(CONFIG), exist_ok=True)
+        json.dump({**config(), "fallback": list(installers)}, open(CONFIG, "w"), indent=1)
+    click.echo("fallback: " + (" ".join(config().get("fallback", [])) or "-"))
+
+
 @cli.command()
 @click.argument("app")
 def info(app):
@@ -128,8 +224,11 @@ def info(app):
 
 
 @cli.command("list")
-def list_():
-    click.echo("\n".join(fetch()))
+@click.option("--json", "as_json", is_flag=True, help="as a json array")
+@click.option("--yml", "--yaml", "as_yml", is_flag=True, help="as a yaml list")
+def list_(as_json, as_yml):
+    names = fetch()
+    click.echo(json.dumps(names) if as_json else "\n".join(("- " if as_yml else "") + n for n in names))
 
 
 @cli.command()

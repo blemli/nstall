@@ -11,11 +11,14 @@ proxy:
 registry:
   server: localhost:5555
 env:
+  clear:
+    SMTP_HOST: server59.hostfactory.ch
+    SMTP_USER: info@nstall.it
   secret:
     - LOGLI_SECRET
-# persistent sqlite? uncomment:
-# volumes:
-#   - "nstall_data:/data"
+    # - SMTP_PASS   # and SMTP_TO: add both to .kamal/secrets once the info@nstall.it mailbox exists. until then drift is only logged
+volumes:
+  - "nstall_data:/data"   # watch.json: what wikidata said last
 builder:
   arch:
     - amd64

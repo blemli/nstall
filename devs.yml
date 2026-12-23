@@ -1,0 +1,13 @@
+# short name: wikidata items of that developer.
+# which app belongs to whom comes from wikidata (P178 developer). wikidata has no short names, hence this file.
+# an app wikidata knows no developer for: write "dev: microsoft" at the app in apps.yml.
+mozilla: [Q55672, Q169925, Q1370678]
+microsoft: [Q2283]
+apple: [Q312]
+github: [Q28771536]
+videolan: [Q1282963]
+kde: [Q1431, Q26262563]
+blender: [Q883799]
+signal: [Q55074807, Q61726101]
+spotify: [Q60269744, Q87067874]
+agilebits: [Q55858235]

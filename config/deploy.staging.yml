@@ -1,0 +1,5 @@
+# staging: the same app next to production, with its own address and its own watch.json. kamal deploy -d staging
+proxy:
+  host: staging.nstall.problem.li
+volumes:
+  - "nstall_staging_data:/data"

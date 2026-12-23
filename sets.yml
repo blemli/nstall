@@ -1,0 +1,2 @@
+# name: apps that belong together. /sets/<name> shows them, /api/sets/<name> lists them for the cli.
+stephan: [typora, kitty, mailspring, firefox, espanso, 1password, spotify, cyberduck, gh, bruno, ente]

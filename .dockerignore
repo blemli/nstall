@@ -2,9 +2,11 @@
 .venv
 .kamal
 .env
+watch.json
 __pycache__
 *.sqlite
 *.db
 README.md
 cli
 gig
+bruno

@@ -1,0 +1,32 @@
+meta {
+  name: One app
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{base}}/api/firefox?lang=de&os=macos&theme=dark
+  body: none
+  auth: none
+}
+
+params:query {
+  lang: de
+  os: macos
+  theme: dark
+}
+
+assert {
+  res.status: eq 200
+  res.body.name: eq firefox
+  res.body.title: isDefined
+  res.body.packages.brew: eq --cask firefox
+  res.body.os: contains macos
+}
+
+docs {
+  Title, slogan, picture, homepage, developer, source and the pinned package id per installer. This is what the cli asks.
+
+  `lang`: two letters, texts fall back to english. `os` (macos, windows, linux, freebsd, android, ios) and `theme` (light, dark) only pick the screenshot. Anything else is ignored.
+  An unknown app is a 404.
+}

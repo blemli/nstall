@@ -1,0 +1,20 @@
+meta {
+  name: Apps of a developer
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{base}}/api/dev/mozilla
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+  res.body: contains firefox
+}
+
+docs {
+  The names of the apps of one developer. The short names are in `devs.yml`. An unknown developer is a 404.
+}

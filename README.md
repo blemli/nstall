@@ -6,15 +6,18 @@
 
 on every platform the same: windows, linux, macos, android, iphone.
 
+because we are using wikidata as our database, everyone profits!
+
 ```bash
-uv tool install git+https://github.com/blemli/nstall#subdirectory=cli
+curl -L nstall.it | sh   # windows: irm nstall.it | iex. the same address is the page in a browser
 nstall firefox          # same as: nstall install firefox
 nstall update firefox
 nstall remove firefox
 nstall firefox -n       # only show what would run
 nstall info firefox
-nstall list
+nstall list             # --json or --yml for scripts
 nstall gui              # a window instead of a terminal
+nstall < stack.yml      # a list (.txt, .yml, .json): shows the plan, asks, installs. -y skips the question
 ```
 
 ## add an app
@@ -23,10 +26,40 @@ nstall gui              # a window instead of a terminal
 
 own screenshots go to `shots/<app>/<os>-<light|dark>-<lang>.png` (os: windows, macos, linux, android, ios). less specific names (`macos-dark.png`, `macos.png`, `dark.png`) are the fallback, then the wikidata picture.
 
+## keys
+
+`/` search, `j` `k` select, `enter` open, `+` into the cart, `-` out of it, `b` show the cart, `v` or `w` website, `a` alternatives and `d` wikidata in a new tab, `c` / `cmd+c` / `ctrl+c` copy the command, `shift+c` copy it with the install of nstall in front, `?` help. a key with nothing behind it shakes the page. next to the search are toggles: one per system, and all / free / paid. the cart on top collects apps into one `nstall a b c`.
+
+`/about` shows which installers nstall wraps on which system.
+
+## watching wikidata
+
+every 6 hours the app compares wikidata's installer ids with what it saw last (`/data/watch.json`). an id that changed and stayed changed for two days is mailed from info@nstall.it, with what `apps.yml` pins next to it. nothing changes by itself.
+
+## web apps
+
+an app that lives in the browser gets `web:` with its address under `packages` (see pingen). it shows on every system, and `nstall pingen` opens it.
+
+## fallback
+
+`nstall config fallback brew` (or several: `scoop winget`) hands a name nstall.it doesn't know to that installer as it is. such a name is not pinned or reviewed by anyone, so it is off by default; `nstall config fallback --off` turns it off again, `nstall config` shows the settings.
+
+## sets
+
+`sets.yml` names apps that belong together. `/sets/stephan` shows them, and `nstall set stephan` shows the plan, asks, and installs them all (`-n` only shows, `-y` doesn't ask). `nstall set stephan remove` and `update` do the same for the whole set. on the page `+` and `-` put the whole set into the cart or take it out.
+
+## developers
+
+`/dev/mozilla` shows everything by one developer. who made what comes from wikidata (P178); the short names are in `devs.yml`, wikidata has none.
+
 ## api
 
 - `/api` all app names
+- `/api/dev/mozilla` app names of one developer
 - `/api/firefox?lang=de&os=macos&theme=dark` title, slogan, picture, package id per installer
+- `/api/sets/stephan` app names of one set
+
+try it with the bruno collection in `bruno/`.
 
 ## deploy
 
@@ -34,16 +67,21 @@ own screenshots go to `shots/<app>/<os>-<light|dark>-<lang>.png` (os: windows, m
 gh repo clone blemli/nstall
 cd nstall
 kamal setup   # first time only, afterwards: kamal deploy
+kamal deploy -d staging   # staging.nstall.problem.li, first time: kamal setup -d staging
 ```
+
+try the cli against staging: `NSTALL_API=https://staging.nstall.problem.li/api nstall firefox -n`
 
 Secrets come from 1password (`op signin`), see `.kamal/secrets`. DNS: `nstall.it` A → webhost (185.66.109.77).
 
 ## architecture
 
 - website: 131 lines in `nstall.py`, cli and gui: 193 lines in `cli/nstall.py`
-- no database: `apps.yml` is all there is
+- no database: `apps.yml`, `devs.yml` and `sets.yml` are all there is
 - every name, slogan and picture comes live from wikidata, cached in memory for 10 minutes
-- no javascript: os and language are read from the request, dark/light is a `<picture>` media query
+- os and language are read from the request, dark/light is a `<picture>` media query. an app without an installer for the visitor's os says "only on …" instead of a command
+- a little javascript, for two things only: the glass around the screenshot follows the mouse, and the keys
+- the cart is a cookie with app names, nothing is stored on the server
 - the cli only knows how to talk to installers; which package is which comes from the api
 - gui is plain tkinter, no extra dependency
 - package ids are pinned in `apps.yml`: wikidata is world-editable, so it only proposes, a human pastes

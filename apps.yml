@@ -1,5 +1,11 @@
 # name: wikidata item + pinned package id per installer. only these ids are ever installed.
 # name, slogan and picture come live from wikidata (cached 10 minutes); title / slogan here override them.
+# slogan: one text, or {en: ..., de: ...} per language. used where wikidata has no description in that language.
+# icon: a picture url where wikidata has no icon, or false to hide an ugly one. a wordmark (wider than high) is hidden anyway.
+# source: where the code of an open source app lives, where wikidata doesn't say. false: not open source after all.
+# paid: true marks an app that costs money (red $), freemium one that is free with paid extras (orange $). everything else counts as free.
+# alternativeto: the name in alternativeto.net/software/<name>/, where wikidata has none.
+# no wikidata item yet? leave qid away and write title and slogan here.
 # new app: ./nstall.py Q698 prints what wikidata proposes - review it, then paste it here.
 firefox:
   qid: Q698
@@ -35,7 +41,7 @@ thunderbird:
     snap: thunderbird
 mailspring:
   qid: Q47487583
-  title: Mailspring
+  paid: freemium
   packages:
     brew: --cask mailspring
     choco: mailspring
@@ -71,31 +77,6 @@ gimp:
     scoop: extras/gimp
     snap: gimp
     winget: GIMP.GIMP
-inkscape:
-  qid: Q8041
-  packages:
-    apt: inkscape
-    brew: --cask inkscape
-    choco: InkScape
-    dnf: inkscape
-    flatpak: org.inkscape.Inkscape
-    pacman: inkscape
-    pkg: graphics/inkscape
-    scoop: extras/inkscape
-    snap: inkscape
-krita:
-  qid: Q604945
-  packages:
-    apt: krita
-    brew: --cask krita
-    choco: krita
-    dnf: krita
-    flatpak: org.kde.krita
-    pacman: krita
-    pkg: graphics/krita
-    scoop: extras/krita
-    snap: krita
-    winget: KDE.Krita
 blender:
   qid: Q173136
   packages:
@@ -108,7 +89,7 @@ blender:
     pacman: blender
     pkg: graphics/blender
     scoop: extras/blender
-    snap: blender
+    snap: blender --classic
     winget: BlenderFoundation.Blender
 libreoffice:
   qid: Q10135
@@ -176,19 +157,8 @@ vscode:
     pacman: code
     pkg: editors/vscode
     scoop: extras/vscode
-    snap: code
+    snap: code --classic
     winget: Microsoft.VisualStudioCode
-keepassxc:
-  qid: Q28974968
-  packages:
-    brew: --cask keepassxc
-    choco: keepassxc
-    dnf: keepassxc
-    flatpak: org.keepassxc.KeePassXC
-    pacman: keepassxc
-    pkg: security/keepassxc
-    scoop: extras/keepassxc
-    snap: keepassxc
 7zip:
   qid: Q215051
   packages:
@@ -196,3 +166,287 @@ keepassxc:
     choco: 7zip
     scoop: 7zip
     winget: 7zip.7zip
+typora:
+  qid: Q48938027
+  paid: true
+  packages:
+    brew: --cask typora
+    choco: typora
+    flatpak: io.typora.Typora
+    scoop: extras/typora
+    winget: appmakes.Typora
+kitty:
+  qid: Q87723635
+  packages:
+    apt: kitty
+    brew: --cask kitty
+    dnf: kitty
+    pacman: kitty
+espanso:
+  qid: Q142909846
+  packages:
+    brew: --cask espanso
+    choco: espanso
+    scoop: espanso
+    winget: Espanso.Espanso
+    snap: espanso --classic
+1password:
+  qid: Q2150861
+  paid: true
+  packages:
+    appstore: '1511601750'
+    brew: --cask 1password
+    choco: 1password
+    flatpak: com.onepassword.OnePassword
+    play: com.onepassword.android
+    snap: 1password
+    winget: AgileBits.1Password
+spotify:
+  qid: Q689141
+  paid: freemium
+  packages:
+    appstore: '324684580'
+    brew: --cask spotify
+    choco: spotify
+    flatpak: com.spotify.Client
+    msstore: 9ncbcszsjrsb
+    play: com.spotify.music
+    scoop: extras/spotify
+    snap: spotify
+    winget: Spotify.Spotify
+cyberduck:
+  qid: Q1147137
+  packages:
+    brew: --cask cyberduck
+    choco: cyberduck
+    scoop: extras/cyberduck
+    winget: Iterate.Cyberduck
+gh:
+  qid: Q100710463
+  packages:
+    apt: gh
+    brew: gh
+    choco: gh
+    dnf: gh
+    pacman: github-cli
+    scoop: gh
+    winget: GitHub.cli
+bruno:
+  qid: Q131925635
+  paid: freemium
+  icon: https://raw.githubusercontent.com/usebruno/bruno/main/assets/images/logo-transparent.png
+  packages:
+    brew: --cask bruno
+    choco: bruno
+    flatpak: com.usebruno.Bruno
+    scoop: extras/bruno
+    snap: bruno
+    winget: Bruno.Bruno
+ente:
+  qid: Q125118851
+  paid: freemium
+  packages:
+    appstore: '1542026904'
+    brew: --cask ente
+    fdroid: io.ente.photos.fdroid
+    flatpak: io.ente.photos
+    play: io.ente.photos
+    scoop: extras/ente-photos
+    winget: ente-io.photos-desktop
+ollama:
+  qid: Q124636097
+  packages:
+    brew: ollama
+    choco: ollama
+    pacman: ollama
+    scoop: ollama
+    snap: ollama
+    winget: Ollama.Ollama
+paletro:
+  qid: Q142909850
+  paid: true
+  packages:
+    brew: --cask paletro
+yoink:
+  title: Yoink
+  paid: true
+  homepage: https://eternalstorms.at/yoink/mac/
+  alternativeto: yoink
+  slogan:
+    en: shelf for drag and drop
+    de: Ablage für Drag and Drop
+  packages:
+    appstore: '1260915283'
+    brew: --cask yoink
+    mas: '457622435'
+squirreldisk:
+  qid: Q142909847
+  packages:
+    brew: --cask blemli/tap/squirreldisk
+    choco: squirreldisk
+    scoop: extras/squirreldisk
+comaps:
+  qid: Q134374059
+  packages:
+    appstore: '6747180809'
+    fdroid: app.comaps.fdroid
+    flatpak: app.comaps.comaps
+    mas: '6747180809'
+    play: app.comaps.google
+    winget: CoMaps.CoMaps
+streetcomplete:
+  qid: Q56221667
+  packages:
+    appstore: '6808344816'
+    fdroid: de.westnordost.streetcomplete
+    play: de.westnordost.streetcomplete
+herd:
+  qid: Q142909855
+  paid: freemium
+  packages:
+    brew: --cask herd
+    winget: BeyondCode.Herd
+obsidian:
+  qid: Q103994532
+  paid: freemium
+  packages:
+    appstore: '1557175442'
+    brew: --cask obsidian
+    choco: obsidian
+    flatpak: md.obsidian.Obsidian
+    pacman: obsidian
+    play: md.obsidian
+    scoop: extras/obsidian
+    snap: obsidian --classic
+    winget: Obsidian.Obsidian
+nextcloud:
+  qid: Q25874683
+  packages:
+    apk: nextcloud-client
+    appstore: '1125420102'
+    apt: nextcloud-desktop
+    brew: --cask nextcloud
+    choco: nextcloud-client
+    dnf: nextcloud-client
+    fdroid: com.nextcloud.client
+    flatpak: com.nextcloud.desktopclient.nextcloud
+    pacman: nextcloud-client
+    pkg: deskutils/nextcloudclient
+    play: com.nextcloud.client
+    scoop: extras/nextcloud
+    winget: Nextcloud.NextcloudDesktop
+claude:
+  qid: Q118876059
+  paid: freemium
+  packages:
+    appstore: '6473753684'
+    brew: --cask claude
+    choco: claude
+    play: com.anthropic.claude
+    scoop: extras/claude
+    winget: Anthropic.Claude
+rpi-imager:
+  qid: Q142909860
+  packages:
+    apt: rpi-imager
+    brew: --cask raspberry-pi-imager
+    choco: rpi-imager
+    flatpak: org.raspberrypi.rpi-imager
+    pacman: rpi-imager
+    scoop: extras/raspberry-pi-imager
+    snap: rpi-imager
+    winget: RaspberryPiFoundation.RaspberryPiImager
+powershell:
+  qid: Q840410
+  packages:
+    brew: --cask powershell
+    choco: powershell-core
+    msstore: 9mz1snwt0n5d
+    scoop: pwsh
+    snap: powershell --classic
+    winget: Microsoft.PowerShell
+element:
+  qid: Q47004029
+  packages:
+    appstore: '1631335820'
+    brew: --cask element
+    choco: element-desktop
+    fdroid: io.element.android.x
+    flatpak: im.riot.Riot
+    pacman: element-desktop
+    play: io.element.android.x
+    scoop: extras/element
+    snap: element-desktop
+    winget: Element.Element
+bat:
+  qid: Q102403709
+  packages:
+    apk: bat
+    apt: bat
+    brew: bat
+    choco: bat
+    dnf: bat
+    pacman: bat
+    pkg: textproc/bat
+    scoop: bat
+    winget: sharkdp.bat
+balena-etcher:
+  qid: Q30068972
+  packages:
+    brew: --cask etcher
+    choco: etcher
+    scoop: extras/etcher
+    winget: Balena.Etcher
+ventoy:
+  qid: Q106129644
+  packages:
+    choco: ventoy
+    scoop: extras/ventoy
+    winget: Ventoy.Ventoy
+git:
+  qid: Q186055
+  packages:
+    apk: git
+    apt: git
+    brew: git
+    choco: git
+    dnf: git
+    pacman: git
+    pkg: devel/git
+    scoop: git
+    winget: Git.Git
+python:
+  qid: Q28865
+  packages:
+    apk: python3
+    apt: python3
+    brew: python
+    choco: python
+    dnf: python3
+    pacman: python
+    pkg: lang/python
+    scoop: python
+    winget: Python.Python.3.15
+mozilla-vpn:
+  qid: Q97353693
+  paid: true
+  icon: https://raw.githubusercontent.com/mozilla-mobile/mozilla-vpn-client/main/macos/app/Images.xcassets/AppIcon.appiconset/512.png
+  packages:
+    appstore: '1489407738'
+    brew: --cask mozilla-vpn
+    choco: mozilla-vpn
+    flatpak: org.mozilla.vpn
+    play: org.mozilla.firefox.vpn
+    winget: Mozilla.VPN
+pingen:
+  qid: Q142909870
+  paid: true
+  packages:
+    web: https://app.pingen.com
+pdf24:
+  qid: Q16529629
+  homepage: https://www.pdf24.org
+  packages:
+    choco: pdf24
+    msstore: xpfd51h3vqzfm0
+    winget: geeksoftwareGmbH.PDF24Creator

@@ -1,0 +1,21 @@
+meta {
+  name: All apps
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{base}}/api
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+  res.body: isArray
+  res.body: contains firefox
+}
+
+docs {
+  The names of all apps, sorted. Each one is good for `/api/<name>`.
+}

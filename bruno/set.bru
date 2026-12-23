@@ -1,0 +1,21 @@
+meta {
+  name: Apps of a set
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{base}}/api/sets/stephan
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+  res.body: isArray
+  res.body[0]: isDefined
+}
+
+docs {
+  The names of the apps in one set from `sets.yml`. An unknown set is a 404.
+}

@@ -2,6 +2,7 @@
 __pycache__/
 *.pyc
 .DS_Store
+watch.json
 .env
 *.sqlite
 *.db
