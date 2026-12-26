@@ -424,7 +424,7 @@ h1 { font-size: clamp(3rem, 10vw, 7.5rem); line-height: 1; letter-spacing: -.045
 h1 img { height: .78em; width: auto; max-width: 1.3em; object-fit: contain; vertical-align: -.06em; margin-right: .16em }
 p { color: var(--dim); font-size: clamp(1.1rem, 2.6vw, 1.6rem); margin: 0 1em 1.4em }
 code, #add, #out { display: inline-block; font: 1.25rem ui-monospace, monospace; color: var(--p); border: 2px solid; border-radius: 99px; padding: .5em 1.3em; user-select: all }
-#add, #out { padding: .5em 0; width: 2.5em; margin-left: .5em; user-select: none } #add:hover, #out:hover { color: var(--bg); background: var(--p); border-color: var(--p) }
+#add, #out { padding: .5em 0; width: 2.5em; margin-left: .5em; user-select: none } #add:hover, #out:hover, code:hover, code.lit { color: var(--bg); background: var(--p); border-color: var(--p) }  /* lit: copied with a key, it lights up as under the pointer */
 nav { margin: 3.5em auto 0; max-width: 46em; line-height: 2.2 }
 a { color: inherit; text-decoration: none; margin: 0 .5em } a:hover, a.sel { color: var(--p) } a.no { color: var(--dim) } a.sel { text-decoration: underline 2px; text-underline-offset: .25em }
 footer { position: absolute; bottom: 1.2em; left: 0; right: 0; font-size: .85em } footer, footer a { color: var(--dim) }  /* pinned to the bottom of the page */
@@ -494,6 +494,7 @@ const copy = full => {  // full (shift+c): first install nstall itself, then the
   const cmd = $("code").textContent, sh = GET.endsWith("| sh") && cmd.startsWith("nstall ")  // sh hands the apps on to nstall, powershell runs it afterwards
   const text = !full || cmd == GET ? cmd : sh ? GET + " -s " + cmd.slice(7) : GET + "; " + cmd
   navigator.clipboard.writeText(text); toast("📋 " + text)
+  const c = $("code"); c.classList.add("lit"); clearTimeout(c.t); c.t = setTimeout(() => c.classList.remove("lit"), 1600)  // as long as the toast
 }
 document.querySelectorAll("code").forEach(c => c.ondblclick = () => copy())
 document.onkeydown = e => {  // logli style
