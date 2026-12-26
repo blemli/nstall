@@ -502,3 +502,15 @@ hugo:
     scoop: hugo
     snap: hugo
     winget: Hugo.Hugo
+caddy:
+  qid: Q24008327
+  packages:
+    apk: caddy
+    apt: caddy
+    brew: caddy
+    choco: caddy
+    dnf: caddy
+    pacman: caddy
+    pkg: www/caddy
+    scoop: caddy
+    winget: CaddyServer.Caddy
