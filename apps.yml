@@ -444,3 +444,27 @@ pdf24:
     choco: pdf24
     msstore: xpfd51h3vqzfm0
     winget: geeksoftwareGmbH.PDF24Creator
+vim:
+  qid: Q131382
+  packages:
+    apk: vim
+    apt: vim
+    brew: vim
+    choco: vim
+    dnf: vim-enhanced
+    flatpak: org.vim.Vim
+    pacman: vim
+    pkg: editors/vim
+    scoop: vim
+    winget: vim.vim
+zed:
+  qid: Q112301707
+  packages:
+    brew: --cask zed
+    choco: zed-editor
+    flatpak: dev.zed.Zed
+    pacman: zed
+    pkg: editors/zed
+    scoop: extras/zed
+    snap: zed --classic
+    winget: ZedIndustries.Zed
