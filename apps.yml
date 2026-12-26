@@ -468,3 +468,14 @@ zed:
     scoop: extras/zed
     snap: zed --classic
     winget: ZedIndustries.Zed
+hey:
+  qid: Q96943023
+  icon: https://www.hey.com/assets/images/general/apple-touch-icon.png
+  paid: true
+  packages:
+    appstore: '1506603805'
+    brew: --cask hey-desktop
+    msstore: 9pf08ljw7gw2
+    play: com.basecamp.hey
+    snap: hey-mail
+    web: https://app.hey.com
