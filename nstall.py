@@ -125,7 +125,7 @@ def installers():
         entity = item(LOGOS.get(manager))
         files = [c["mainsnak"]["datavalue"]["value"] for p in ("P8972", "P154") for c in entity["claims"].get(p, []) if "datavalue" in c["mainsnak"]]
         label = next((entity["labels"][l] for l in ("mul", "en") if l in entity["labels"]), manager)
-        return {"name": manager, "label": label, "logo": COMMONS + urllib.parse.quote(files[0].replace(" ", "_")) + "?width=128" if files else None}
+        return {"name": manager, "label": label, "logo": COMMONS + urllib.parse.quote(files[0].replace(" ", "_")) + "?width=128" if files else ICONS["freebsd"] if manager == "pkg" else None}  # pkg has no logo of its own: freebsd's icon
     return {system: [one(m) for m in managers.split()] for system, managers in PLATFORMS.items()}
 
 
