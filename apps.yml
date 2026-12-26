@@ -389,6 +389,7 @@ balena-etcher:
   packages:
     brew: --cask etcher
     choco: etcher
+    github: balena-io/etcher
     scoop: extras/etcher
     winget: Balena.Etcher
 ventoy:

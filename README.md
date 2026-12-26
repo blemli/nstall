@@ -40,6 +40,10 @@ every 6 hours the app compares wikidata's installer ids with what it saw last (`
 
 an app that lives in the browser gets `web:` with its address under `packages` (see pingen). it shows on every system, and `nstall pingen` opens it.
 
+## github releases
+
+an app no repository carries gets `github: owner/repo` under `packages` (see balena-etcher). on linux, after every real installer, `nstall balena-etcher` takes the newest release there: the `.deb` where there is apt, the `.rpm` where there is dnf, else an `.AppImage` into `~/.local/bin`, for this machine's processor. the download is checked against the sha256 github lists. on wikidata this is "distributed by" (P750) GitHub with the address of the releases as URL (P2699); `./nstall.py Q30068972` proposes it from there.
+
 ## fallback
 
 `nstall config fallback brew` (or several: `scoop winget`) hands a name nstall.it doesn't know to that installer as it is. such a name is not pinned or reviewed by anyone, so it is off by default; `nstall config fallback --off` turns it off again, `nstall config` shows the settings.

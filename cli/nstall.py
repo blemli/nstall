@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """nstall it. on every platform the same - wraps brew, scoop, winget, snap, flatpak, apt, the app stores ..."""
-import click, json, locale, os, re, shlex, shutil, subprocess, sys, threading, urllib.error, urllib.request, webbrowser
+import click, hashlib, json, locale, os, platform, re, shlex, shutil, subprocess, sys, tempfile, threading, urllib.error, urllib.request, webbrowser
 
 API = os.environ.get("NSTALL_API", "https://nstall.it/api")
 MANAGERS = {  # manager: install, update, remove
@@ -25,10 +25,16 @@ STORES = {  # no command line there: open the store page
     "msstore": "ms-windows-store://pdp/?ProductId={}",
     "web": "{}",  # an app in the browser: its address
 }
+RELEASES = (  # github releases, for what no repository carries: file ending, the tool that takes it, install (also update), remove
+    (".deb", "apt-get", "sudo apt-get install -y {file}", "sudo apt-get remove -y {name}"),
+    (".rpm", "dnf", "sudo dnf install -y {file}", "sudo dnf remove -y {name}"),
+    (".AppImage", "install", "install -D -m 755 {file} {bin}", "rm {bin}"),  # needs no installer at all: one file in ~/.local/bin
+)
+ARCHS = (("amd64", "x86_64", "x64"), ("arm64", "aarch64"))  # the names one processor goes by
 ORDER = {  # first one that is installed and knows the app wins
     "macos": ["brew", "mas"],
     "windows": ["scoop", "winget", "choco", "msstore"],
-    "linux": ["snap", "flatpak", "apt", "pacman", "dnf", "apk"],
+    "linux": ["snap", "flatpak", "apt", "pacman", "dnf", "apk", "github"],
     "freebsd": ["pkg"],
     "android": ["fdroid", "play"],
     "ios": ["appstore"],
@@ -77,8 +83,50 @@ def theme():
     return "light"
 
 
+def unsudo(argv):
+    return argv[1:] if argv[0] == "sudo" and not (shutil.which("sudo") and os.geteuid()) else argv  # root needs no sudo, and often has none
+
+
+def release(app, repo, action):
+    """the newest github release of owner/repo -> ("get", (address, sha256, argv)), ("run", argv) to remove, or None: nothing there fits this machine"""
+    if not re.fullmatch(r"[A-Za-z0-9][\w.-]*/[A-Za-z0-9][\w.-]*", repo):
+        raise click.ClickException(f"{repo}: not a github repository")
+    try:
+        token = os.environ.get("GITHUB_TOKEN")  # without one github answers 60 questions an hour
+        request = urllib.request.Request(f"https://api.github.com/repos/{repo}/releases/latest", headers={"User-Agent": "nstall", **({"Authorization": "Bearer " + token} if token else {})})
+        assets = json.load(urllib.request.urlopen(request, timeout=15))["assets"]
+    except OSError as e:
+        raise click.ClickException(f"github.com/{repo}: {e}")
+    machine = platform.machine().lower()
+    mine = next((names for names in ARCHS if machine in names), (machine,))
+    others = [n for names in ARCHS if names != mine for n in names]
+    for ending, tool, install, remove in RELEASES:
+        fits = [a for a in assets if a["name"].endswith(ending) and not any(n in a["name"].lower() for n in others)]
+        fits.sort(key=lambda a: not any(n in a["name"].lower() for n in mine))  # one that names this processor before one that names none
+        if not fits or not shutil.which(tool):
+            continue
+        asset, bin = fits[0], os.path.expanduser(f"~/.local/bin/{app}")
+        if not asset["browser_download_url"].startswith(f"https://github.com/{repo}/releases/download/"):
+            raise click.ClickException(f"{asset['name']}: not a download of github.com/{repo}")
+        name = re.split(r"_|-\d", asset["name"])[0]  # balena-etcher_2.1.12_amd64.deb, balena-etcher-2.1.12-1.x86_64.rpm: the package is balena-etcher
+        argv = unsudo([a.format(file="{file}", name=name, bin=bin) for a in shlex.split(remove if action == 2 else install)])
+        return ("run", argv) if action == 2 else ("get", (asset["browser_download_url"], (asset.get("digest") or "").removeprefix("sha256:"), argv))
+
+
+def get(url, sha256, argv):
+    """download a release file, check it against what github says it is, hand it to argv"""
+    with tempfile.TemporaryDirectory() as folder:
+        os.chmod(folder, 0o755)  # apt reads the file as its own user
+        path = os.path.join(folder, url.rsplit("/", 1)[1])
+        with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "nstall"}), timeout=60) as response, open(path, "wb") as out:
+            shutil.copyfileobj(response, out)
+        if sha256 and hashlib.sha256(open(path, "rb").read()).hexdigest() != sha256:
+            raise click.ClickException(f"{url}: not the file github lists (sha256 differs)")
+        return subprocess.run([a.replace("{file}", path) for a in argv]).returncode
+
+
 def plan(app, action):
-    """-> ("run", argv) or ("open", url) for the first usable manager"""
+    """-> ("run", argv), ("open", url) or ("get", (url, sha256, argv)) for the first usable manager"""
     try:
         packages = fetch("/" + app)["packages"]
     except (Unknown, Offline) as e:  # not on nstall.it, or no nstall.it: hand the bare name to the first fallback installer there is (nstall config fallback brew)
@@ -94,13 +142,13 @@ def plan(app, action):
             continue
         if manager in MANAGERS:
             package = packages[manager] if action != 2 else packages[manager].split(" --")[0]  # "code --classic": snap remove knows no flags
-            argv = shlex.split(MANAGERS[manager][action].format(package))
-            if argv[0] == "sudo" and not (shutil.which("sudo") and os.geteuid()):
-                argv = argv[1:]
+            argv = unsudo(shlex.split(MANAGERS[manager][action].format(package)))
             if shutil.which(next(a for a in argv if a != "sudo")):  # the installer itself, not sudo
                 return "run", argv
         if manager in STORES:
             return "open", STORES[manager].format(packages[manager])
+        if manager == "github" and (found := release(app, packages[manager], action)):
+            return found
     if "web" in packages:  # runs in every browser
         return "open", packages["web"]
     raise click.ClickException(f"no installer for {app} on {system()} (knows: {', '.join(packages) or 'nothing'})")
@@ -109,12 +157,12 @@ def plan(app, action):
 def do(apps, action, dry=False, echo=click.echo):
     for app in apps:
         kind, what = plan(app, action)
-        echo(f"{app}: {what if kind == 'open' else shlex.join(what)}")
+        echo(f"{app}: {what if kind == 'open' else shlex.join(what) if kind == 'run' else what[0] + ' -> ' + shlex.join(a.replace('{file}', what[0].rsplit('/', 1)[1]) for a in what[2])}")
         if dry:
             continue
         if kind == "open":
             webbrowser.open(what)
-        elif subprocess.run(what).returncode:
+        elif get(*what) if kind == "get" else subprocess.run(what).returncode:
             raise click.ClickException(f"{app} failed")
 
 

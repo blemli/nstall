@@ -15,11 +15,11 @@ sets = yaml.safe_load(open(os.path.join(app.root_path, "sets.yml")))  # apps tha
 PROPS = {  # only for proposals (./nstall.py Q698) - what gets installed is pinned in apps.yml
          "brew": "P8443", "winget": "P12025", "choco": "P10766", "msstore": "P5885", "snap": "P4435", "flatpak": "P4655", "apt": "P3473", "pacman": "P3454",
          "dnf": "P3463", "apk": "P9045", "pkg": "P7427", "appstore": "P3861", "play": "P3418", "fdroid": "P3597"}
-PLATFORMS = {"macos": "brew mas", "windows": "scoop winget choco msstore", "linux": "snap flatpak apt pacman dnf apk",
+PLATFORMS = {"macos": "brew mas", "windows": "scoop winget choco msstore", "linux": "snap flatpak apt pacman dnf apk github",
              "freebsd": "pkg", "android": "fdroid play", "ios": "appstore", "web": "web"}  # web: an app in the browser, its "package" is the address  # same order of preference as the cli
 SYSTEMS = tuple(PLATFORMS)
 LOGOS = {"brew": "Q11223506", "mas": "Q932688", "scoop": "Q116947690", "winget": "Q95225611", "choco": "Q16988239", "msstore": "Q135288", "snap": "Q22908866", "flatpak": "Q22661286",
-         "apt": "Q230724", "pacman": "Q69952", "dnf": "Q18851353", "apk": "Q51821718", "fdroid": "Q1386210", "play": "Q79576", "appstore": "Q368215"}  # the installers themselves, for /about
+         "apt": "Q230724", "pacman": "Q69952", "dnf": "Q18851353", "apk": "Q51821718", "fdroid": "Q1386210", "play": "Q79576", "appstore": "Q368215", "github": "Q364"}  # the installers themselves, for /about
 COMMONS = "https://commons.wikimedia.org/wiki/Special:FilePath/"
 KEPT = {"P18", "P8972", "P154", "P856", "P178", "P9618", "P1324", "P275", *PROPS.values()}  # the properties anything here reads. the rest of an item is not kept
 DE = {"on every platform the same": "auf jeder Plattform gleich", "only on": "nur für", "by": "von", "website": "Website", "alternatives": "Alternativen", "app": "App", "apps": "Apps",
@@ -553,6 +553,8 @@ if __name__ == "__main__":
             if len(ids) > 1 or any(not safe.fullmatch(i) or ("/" in i and m != "pkg") for i in ids):
                 print(f"# {m}: check by hand, wikidata says {ids}")
         found = {m: [i for i in ids if safe.fullmatch(i) and ("/" not in i or m == "pkg")] for m, ids in found.items()}
+        releases = [q["datavalue"]["value"] for c in claims.get("P750", []) if c["mainsnak"].get("datavalue", {}).get("value", {}).get("id") == "Q364" for q in c.get("qualifiers", {}).get("P2699", []) if "datavalue" in q]
+        found["github"] = [m.group(1) for u in releases if (m := re.fullmatch(r"https://github\.com/([A-Za-z0-9][\w.-]*/[A-Za-z0-9][\w.-]*)/releases/?", u))]  # distributed by github, with the address of its releases
         print(yaml.safe_dump({"name": {"qid": sys.argv[1], "packages": {m: v[0] for m, v in found.items() if v}}}, sort_keys=False))
     else:
         app.run(port=8080, debug=True)
