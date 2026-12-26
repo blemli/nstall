@@ -1,0 +1,140 @@
+# German translations for nstall.
+# Copyright (C) 2026 problemli
+# This file is distributed under the same license as the nstall project.
+# FIRST AUTHOR <EMAIL@ADDRESS>, 2026.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: nstall VERSION\n"
+"Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
+"POT-Creation-Date: 2026-12-26 10:26+0100\n"
+"PO-Revision-Date: 2026-12-26 09:44+0100\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language: de\n"
+"Language-Team: de <LL@li.org>\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Generated-By: Babel 2.19.0\n"
+
+msgid "cart"
+msgstr "Warenkorb"
+
+msgid "about"
+msgstr "über"
+
+msgid "map"
+msgstr "Karte"
+
+msgid "on every platform the same"
+msgstr "auf jeder Plattform gleich"
+
+msgid "only apps for"
+msgstr "nur Apps für"
+
+msgid "only open source"
+msgstr "nur Open Source"
+
+msgid "free"
+msgstr "gratis"
+
+msgid "paid"
+msgstr "kostenpflichtig"
+
+msgid "all, free or paid"
+msgstr "alle, gratis oder kostenpflichtig"
+
+msgid "search"
+msgstr "suchen"
+
+msgid "free, with paid extras"
+msgstr "gratis, mit kostenpflichtigen Extras"
+
+msgid "by"
+msgstr "von"
+
+msgid "website"
+msgstr "Website"
+
+msgid "open source"
+msgstr "Open Source"
+
+msgid "alternatives"
+msgstr "Alternativen"
+
+msgid "remove from cart"
+msgstr "aus dem Warenkorb"
+
+msgid "add to cart"
+msgstr "in den Warenkorb"
+
+msgid "only on"
+msgstr "nur für"
+
+msgid "show on the map"
+msgstr "auf der Karte zeigen"
+
+msgid "nstall wraps the installers every system already has."
+msgstr "nstall benutzt die Installer, die jedes System schon hat."
+
+msgid "where the developers sit"
+msgstr "wo die Entwickler sitzen"
+
+#, python-format
+msgid "%(num)d app"
+msgid_plural "%(num)d apps"
+msgstr[0] "%(num)d App"
+msgstr[1] "%(num)d Apps"
+
+msgid "into the cart"
+msgstr "in den Warenkorb"
+
+msgid "out of the cart"
+msgstr "aus dem Warenkorb"
+
+msgid "data:"
+msgstr "Daten:"
+
+msgid "empty the cart"
+msgstr "Warenkorb leeren"
+
+msgid "+ on an app puts it in here"
+msgstr "+ bei einer App legt sie hier hinein"
+
+msgid "? for keys"
+msgstr "? für Tasten"
+
+msgid "select an app"
+msgstr "App auswählen"
+
+msgid "open it"
+msgstr "öffnen"
+
+msgid "show the cart"
+msgstr "Warenkorb zeigen"
+
+msgid "website in a new tab"
+msgstr "Website in neuem Tab"
+
+msgid "alternatives in a new tab"
+msgstr "Alternativen in neuem Tab"
+
+msgid "wikidata in a new tab"
+msgstr "Wikidata in neuem Tab"
+
+msgid "source code in a new tab"
+msgstr "Quellcode in neuem Tab"
+
+msgid "copy the command"
+msgstr "Befehl kopieren"
+
+msgid "copy it with the install of nstall itself"
+msgstr "kopieren, samt Installation von nstall selbst"
+
+msgid "back, then home"
+msgstr "zurück, dann zur Startseite"
+
+msgid "this"
+msgstr "diese Hilfe"
+

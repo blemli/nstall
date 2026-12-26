@@ -16,3 +16,4 @@ wikidata.json*
 *.webp
 # except the screenshots, they are the point
 !shots/**
+*.egg-info/

@@ -168,6 +168,7 @@ vscode:
     winget: 7zip.7zip
 typora:
   qid: Q48938027
+  icon: https://typora.io/img/favicon-128.png
   paid: true
   packages:
     brew: --cask typora
@@ -261,14 +262,25 @@ ollama:
     scoop: ollama
     snap: ollama
     winget: Ollama.Ollama
+openclaw:
+  qid: Q137916205
+  icon: https://raw.githubusercontent.com/openclaw/openclaw/main/ui/public/apple-touch-icon.png
+  packages:
+    appstore: '6780396132'
+    brew: --cask openclaw
+    github: openclaw/openclaw
+    play: ai.openclaw.app
+    winget: OpenClaw.OpenClawCompanion
 paletro:
   qid: Q142909850
+  icon: https://appmakes.io/static/paletro/icon_128x128@2x.png
   paid: true
   packages:
     brew: --cask paletro
 yoink:
   qid: Q138862986
   paid: true
+  icon: https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/e1/f0/c1/e1f0c1e7-45fa-c7b5-33fd-828a74af261c/AppIcon-0-0-85-220-0-6-0-2x.png/512x512bb.png
   packages:
     appstore: '1260915283'
     brew: --cask yoink
@@ -296,6 +308,7 @@ streetcomplete:
     play: de.westnordost.streetcomplete
 herd:
   qid: Q142909855
+  icon: https://herd.laravel.com/favicon.svg
   paid: freemium
   packages:
     brew: --cask herd
@@ -341,6 +354,7 @@ claude:
     winget: Anthropic.Claude
 rpi-imager:
   qid: Q142909860
+  icon: https://raw.githubusercontent.com/raspberrypi/rpi-imager/main/src/linux/icon/rpi-imager.svg
   packages:
     apt: rpi-imager
     brew: --cask raspberry-pi-imager
@@ -384,6 +398,18 @@ bat:
     pkg: textproc/bat
     scoop: bat
     winget: sharkdp.bat
+exiftool:
+  qid: Q5420254
+  packages:
+    apk: exiftool
+    apt: libimage-exiftool-perl
+    brew: exiftool
+    choco: exiftool
+    dnf: perl-Image-ExifTool
+    pacman: perl-image-exiftool
+    pkg: graphics/p5-Image-ExifTool
+    scoop: exiftool
+    winget: OliverBetz.ExifTool
 balena-etcher:
   qid: Q30068972
   packages:
@@ -435,6 +461,7 @@ mozilla-vpn:
     winget: Mozilla.VPN
 pingen:
   qid: Q142909870
+  icon: https://www.pingen.ch/assets/images/android-chrome-512x512.png
   paid: true
   packages:
     web: https://app.pingen.com
