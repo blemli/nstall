@@ -479,3 +479,12 @@ hey:
     play: com.basecamp.hey
     snap: hey-mail
     web: https://app.hey.com
+ansible:
+  qid: Q2852503
+  packages:
+    apk: ansible
+    apt: ansible
+    brew: ansible
+    dnf: ansible
+    pacman: ansible
+    pkg: sysutils/ansible
