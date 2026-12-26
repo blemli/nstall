@@ -488,3 +488,17 @@ ansible:
     dnf: ansible
     pacman: ansible
     pkg: sysutils/ansible
+hugo:
+  qid: Q24415127
+  icon: https://gohugo.io/android-chrome-192x192.png
+  packages:
+    apk: hugo
+    apt: hugo
+    brew: hugo
+    choco: hugo
+    dnf: hugo
+    pacman: hugo
+    pkg: www/gohugo
+    scoop: hugo
+    snap: hugo
+    winget: Hugo.Hugo
