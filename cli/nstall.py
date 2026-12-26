@@ -216,7 +216,7 @@ def do(apps, action, dry=False, echo=click.echo):
             continue
         if kind == "open":
             webbrowser.open(what)
-        elif get(*what) if kind == "get" else subprocess.run(what).returncode:
+        elif get(*what) if kind == "get" else subprocess.run([shutil.which(what[0]) or what[0], *what[1:]]).returncode:  # the whole path: scoop is a scoop.cmd, which windows doesn't find by its bare name
             raise click.ClickException(_("{app} failed", app=app))
 
 

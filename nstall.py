@@ -472,7 +472,7 @@ def favicon():
 @app.route("/sh", defaults={"script": "install.sh"})
 @limiter.limit("70/minute, 1000/hour")
 def installer(script):
-    """nstall itself, with uv. / hands these out by user agent; /win and /sh are for where that guess is wrong"""
+    """nstall itself, with uv, and the installer it asks first where that is missing. / hands these out by user agent; /win and /sh are for where that guess is wrong"""
     return flask.send_from_directory(app.root_path, script, mimetype="text/plain")
 
 

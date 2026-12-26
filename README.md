@@ -20,6 +20,8 @@ nstall gui              # a window instead of a terminal
 nstall < stack.yml      # a list (.txt, .yml, .json): shows the plan, asks, installs. -y skips the question
 ```
 
+the first line installs nstall with uv and, where it is missing, the installer nstall asks first on that system, so that `nstall firefox` works right away: brew on macos (it asks for the password), snap on linux (where systemd runs and apt or dnf carry snapd), scoop on windows, with git and the buckets extras, nirsoft, sysinternals, java and blemli. where that fails nstall is there all the same and takes the next installer it finds.
+
 ## add an app
 
 `./nstall.py Q698` prints what wikidata proposes for an item. review it, add what wikidata lacks (homebrew casks, scoop) and paste it into `apps.yml`. `title` and `slogan` override wikidata.
