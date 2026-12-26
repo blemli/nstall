@@ -78,7 +78,8 @@ Secrets come from 1password (`op signin`), see `.kamal/secrets-common`. DNS: `ns
 
 - website: 131 lines in `nstall.py`, cli and gui: 193 lines in `cli/nstall.py`
 - no database: `apps.yml`, `devs.yml` and `sets.yml` are all there is
-- every name, slogan and picture comes live from wikidata, cached in memory for 10 minutes
+- every name, slogan and picture comes from wikidata. a thread asks again every 10 minutes and keeps the answer in memory and in `/data/wikidata.json`: no page waits for wikidata, not even the first one after a restart
+- fast: a page is rendered once per kind of visitor (language, system, cart), goes out gzipped with an etag and stays in the browser for 5 minutes. pictures come straight from wikimedia's image servers, in the size the screen needs, with their size in the html so nothing jumps. chrome prerenders a page while the mouse is over its link
 - os and language are read from the request, dark/light is a `<picture>` media query. an app without an installer for the visitor's os says "only on …" instead of a command
 - a little javascript, for two things only: the glass around the screenshot follows the mouse, and the keys
 - the cart is a cookie with app names, nothing is stored on the server

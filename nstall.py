@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-import flask, flask_caching, flask_limiter, flask_limiter.util as util, glob, json, logging, logli, os, re, sys, threading, time, urllib.parse, urllib.request, yaml
+import flask, flask_limiter, flask_limiter.util as util, functools, glob, gzip, hashlib, json, logging, logli, os, re, sys, threading, time, urllib.parse, urllib.request, yaml
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 app = flask.Flask(__name__)
 app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1)  # one hop: kamal-proxy. rate limit per visitor, not per proxy
 logli.setup("nstall")
-cache = flask_caching.Cache(app, config={"CACHE_TYPE": "SimpleCache", "CACHE_DEFAULT_TIMEOUT": 600})  # 10 minutes
+HOME = "/data" if os.access("/data", os.W_OK) else app.root_path  # the only place anything is written: wikidata.json and watch.json
+DATA = {"items": {}, "pictures": {}, "at": 0}  # what wikidata and commons said last. pages only read this, none of them ever asks
+PAGES, READY = {}, threading.Event()  # finished pages, thrown away at every refresh. ready: the first refresh is through
 limiter = flask_limiter.Limiter(key_func=util.get_remote_address, app=app, storage_uri="memory://")
 apps = yaml.safe_load(open(os.path.join(app.root_path, "apps.yml")))  # the whole "database"
 devs = yaml.safe_load(open(os.path.join(app.root_path, "devs.yml")))  # short developer names
@@ -19,6 +21,7 @@ SYSTEMS = tuple(PLATFORMS)
 LOGOS = {"brew": "Q11223506", "mas": "Q932688", "scoop": "Q116947690", "winget": "Q95225611", "choco": "Q16988239", "msstore": "Q135288", "snap": "Q22908866", "flatpak": "Q22661286",
          "apt": "Q230724", "pacman": "Q69952", "dnf": "Q18851353", "apk": "Q51821718", "fdroid": "Q1386210", "play": "Q79576", "appstore": "Q368215"}  # the installers themselves, for /about
 COMMONS = "https://commons.wikimedia.org/wiki/Special:FilePath/"
+KEPT = {"P18", "P8972", "P154", "P856", "P178", "P9618", "P1324", "P275", *PROPS.values()}  # the properties anything here reads. the rest of an item is not kept
 DE = {"on every platform the same": "auf jeder Plattform gleich", "only on": "nur für", "by": "von", "website": "Website", "alternatives": "Alternativen", "app": "App", "apps": "Apps",
       "cart": "Warenkorb", "empty the cart": "Warenkorb leeren", "+ on an app puts it in here": "+ bei einer App legt sie hier hinein", "data": "Daten", "? for keys": "? für Tasten",
       "paid": "kostenpflichtig", "free, with paid extras": "gratis, mit kostenpflichtigen Extras", "open source": "Open Source", "only open source": "nur Open Source", "source code in a new tab": "Quellcode in neuem Tab", "free": "gratis", "all, free or paid": "alle, gratis oder kostenpflichtig", "only apps for": "nur Apps für", "add to cart": "in den Warenkorb", "remove from cart": "aus dem Warenkorb", "search": "suchen", "select an app": "App auswählen", "open it": "öffnen",
@@ -27,33 +30,101 @@ DE = {"on every platform the same": "auf jeder Plattform gleich", "only on": "nu
 logging.info("boot")
 
 
-@cache.memoize()
-def wikidata(qid, props="labels|descriptions|claims"):
-    url = f"https://www.wikidata.org/w/api.php?action=wbgetentities&format=json&props={props}&ids={qid}"
-    req = urllib.request.Request(url, headers={"User-Agent": "nstall/1 (https://nstall.it)"})
-    entities = json.load(urllib.request.urlopen(req, timeout=10))["entities"]
-    return entities[qid] if qid in entities else entities  # one item, or several as Q1|Q2
+def ask(api, **params):
+    """one question to wikidata or commons. the answer travels gzipped"""
+    req = urllib.request.Request(api, urllib.parse.urlencode({"format": "json", **params}).encode(), {"User-Agent": "nstall/1 (https://nstall.it)", "Accept-Encoding": "gzip"})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        return json.loads(gzip.decompress(r.read()) if r.headers.get("Content-Encoding") == "gzip" else r.read())
 
 
-def everything():
-    """the claims of all apps, qid -> entity"""
-    qids, claims = sorted({a["qid"] for a in apps.values() if a.get("qid")}), {}
+def wikidata(qids):
+    """up to 50 items as Q1|Q2, straight from wikidata. only refresh() and ./nstall.py Q698 ask"""
+    return ask("https://www.wikidata.org/w/api.php", action="wbgetentities", props="labels|descriptions|claims", ids=qids)["entities"]
+
+
+def item(qid):
+    """one item as wikidata had it at the last refresh"""
+    return DATA["items"].get(qid) or {"labels": {}, "descriptions": {}, "claims": {}}
+
+
+def values(qid, prop):
+    """what an item says for one property: preferred values first, deprecated ones left out"""
+    found = sorted(item(qid)["claims"].get(prop, []), key=lambda c: c["rank"] != "preferred")
+    return [c["mainsnak"]["datavalue"]["value"] for c in found if c["rank"] != "deprecated" and "datavalue" in c["mainsnak"]]
+
+
+def commons(qid, prop, width=1600):
+    """an item's first picture for a property, as the commons address that redirects to it in that width"""
+    return COMMONS + urllib.parse.quote(values(qid, prop)[0].replace(" ", "_")) + f"?width={width}" if values(qid, prop) else None
+
+
+def sizes(files, width):
+    """commons file names -> {name: (address on the image servers, width, height)} in about that width. 50 names per question"""
+    found = {}
+    for i in range(0, len(files), 50):
+        answer = ask("https://commons.wikimedia.org/w/api.php", action="query", prop="imageinfo", iiprop="url|size", iiurlwidth=width, titles="|".join("File:" + f for f in files[i:i + 50]))["query"]
+        alias = {n["to"]: n["from"] for n in answer.get("normalized", [])}  # commons may spell a name differently than it was asked
+        for page in answer.get("pages", {}).values():
+            for ii in page.get("imageinfo", []):
+                if ii.get("thumburl") and ii.get("width"):
+                    real = width if "/thumb/" in ii["thumburl"] else ii["width"]  # a picture smaller than asked for comes as it is
+                    found[alias.get(page["title"], page["title"])[5:]] = ii["thumburl"], real, round(real * ii["height"] / ii["width"])
+    return found
+
+
+def direct(urls):
+    """commons' redirecting addresses -> [address on the image servers, width, height, srcset]. the browser saves two redirects per picture and knows its size before it is there"""
+    steps = lambda width: (960, 1280, 1920) if width == 1600 else (width,)  # the big picture in three sizes: a phone loads a smaller one
+    wanted = {u: (urllib.parse.unquote(u[len(COMMONS):u.rindex("?")]).replace("_", " "), int(u.rsplit("=", 1)[1])) for u in urls if u and u.startswith(COMMONS)}
+    asked = {w: sizes(sorted({f for f, width in wanted.values() if w in steps(width)}), w) for w in sorted({w for _, width in wanted.values() for w in steps(width)})}
+    found = {}
+    for url, (name, width) in wanted.items():
+        hits = sorted({asked[w][name] for w in steps(width) if name in asked[w]}, key=lambda hit: hit[1])
+        if hits:
+            found[url] = [*hits[-1], ", ".join(f"{src} {w}w" for src, w, _ in hits) if len(hits) > 1 else ""]
+    return found
+
+
+def refresh():
+    """wikidata's items and commons' pictures for everything in apps.yml, into DATA and onto disk. the only place that waits for either"""
+    global DATA
+    qids, found = sorted({a["qid"] for a in apps.values() if a.get("qid")} | set(LOGOS.values())), {}
     for i in range(0, len(qids), 50):  # wikidata answers 50 items per request
-        claims.update(wikidata("|".join(qids[i:i + 50]), "claims"))
-    return claims
+        found.update(wikidata("|".join(qids[i:i + 50])))
+    slim = lambda c: {"rank": c["rank"], "mainsnak": {"datavalue": {"value": c["mainsnak"]["datavalue"]["value"]}} if "datavalue" in c["mainsnak"] else {}}  # no references, no qualifiers
+    text = lambda e, kind: {l: t["value"] for l, t in e.get(kind, {}).items()}
+    items = {e.get("redirects", {}).get("from", q): {"labels": text(e, "labels"), "descriptions": text(e, "descriptions"), "claims": {p: [slim(c) for c in cs] for p, cs in e.get("claims", {}).items() if p in KEPT}} for q, e in found.items()}
+    DATA = {**DATA, "items": items}  # the pictures are chosen from the new items
+    urls = {commons(a.get("qid"), p, w) for a in apps.values() for p, w in (("P18", 1600), ("P8972", 256), ("P154", 256))} | {m["logo"] for ms in installers().values() for m in ms} | set(ICONS.values())
+    DATA = {"items": items, "pictures": direct(urls), "at": time.time()}
+    with open(os.path.join(HOME, f"wikidata.json.{os.getpid()}"), "w") as f:
+        json.dump(DATA, f)
+    os.replace(f.name, os.path.join(HOME, "wikidata.json"))  # a restart starts from here, not from nothing
+
+
+def keep():
+    """in the background, every 10 minutes: ask wikidata and commons again. no visitor waits for them"""
+    while True:
+        try:
+            refresh()
+        except Exception:
+            logging.exception("refresh")
+        PAGES.clear()
+        READY.set()
+        time.sleep(600)
 
 
 ICONS = {"macos": "Font_Awesome_5_brands_apple.svg", "windows": "Font_Awesome_5_brands_windows.svg", "linux": "Font_Awesome_5_brands_linux.svg", "freebsd": "Font_Awesome_5_brands_freebsd.svg",
          "ios": "Font_Awesome_5_brands_app-store-ios.svg", "web": "Font_Awesome_5_solid_globe.svg"}  # one-coloured commons files. wikidata only has wordmarks for systems
+ICONS = {s: COMMONS + f + "?width=96" for s, f in ICONS.items()}
 
 
 def installers():
     """system -> its installers with name and logo from wikidata, for /about"""
-    items = wikidata("|".join(sorted(set(LOGOS.values()))), "labels|claims")
     def one(manager):
-        item = items.get(LOGOS.get(manager), {})
-        files = [c["mainsnak"]["datavalue"]["value"] for p in ("P8972", "P154") for c in item.get("claims", {}).get(p, []) if "datavalue" in c["mainsnak"]]
-        label = next((item["labels"][l]["value"] for l in ("mul", "en") if l in item.get("labels", {})), manager)
+        entity = item(LOGOS.get(manager))
+        files = [c["mainsnak"]["datavalue"]["value"] for p in ("P8972", "P154") for c in entity["claims"].get(p, []) if "datavalue" in c["mainsnak"]]
+        label = next((entity["labels"][l] for l in ("mul", "en") if l in entity["labels"]), manager)
         return {"name": manager, "label": label, "logo": COMMONS + urllib.parse.quote(files[0].replace(" ", "_")) + "?width=128" if files else None}
     return {system: [one(m) for m in managers.split()] for system, managers in PLATFORMS.items()}
 
@@ -63,7 +134,7 @@ def source(name):
     conf = apps[name]
     if "source" in conf:
         return conf["source"] or None
-    claims = everything().get(conf.get("qid"), {}).get("claims", {})
+    claims = item(conf.get("qid"))["claims"]
     values = lambda prop: [c["mainsnak"]["datavalue"]["value"] for c in claims.get(prop, []) if "datavalue" in c["mainsnak"]]
     repos = [u for u in values("P1324") if str(u).startswith("https://")]
     if not repos or {v["id"] for v in values("P275")} == {"Q3238057"}:
@@ -73,8 +144,8 @@ def source(name):
 
 def by(dev):
     """names of the apps wikidata (P178 developer) or apps.yml attribute to this developer"""
-    wanted, claims = set(devs.get(dev) or flask.abort(404)), everything()
-    made = lambda a: {c["mainsnak"]["datavalue"]["value"]["id"] for c in claims.get(a.get("qid"), {}).get("claims", {}).get("P178", []) if "datavalue" in c["mainsnak"]}
+    wanted = set(devs.get(dev) or flask.abort(404))
+    made = lambda a: {c["mainsnak"]["datavalue"]["value"]["id"] for c in item(a.get("qid"))["claims"].get("P178", []) if "datavalue" in c["mainsnak"]}
     return sorted(n for n, a in apps.items() if a.get("dev") == dev or wanted & made(a))
 
 
@@ -83,7 +154,7 @@ def shot(name, system, theme, lang):
     for stem in (f"{system}-{theme}-{lang}", f"{system}-{theme}-en", f"{system}-{theme}", system, theme):
         hits = sorted(glob.glob(os.path.join(app.root_path, "shots", name, stem + ".*")))
         if hits:
-            return f"/shots/{name}/{urllib.parse.quote(os.path.basename(hits[0]))}"
+            return f"/shots/{name}/{urllib.parse.quote(os.path.basename(hits[0]))}?{int(os.path.getmtime(hits[0]))}"  # a new file is a new address: the old one may be kept for good
 
 
 def runs(name):
@@ -93,17 +164,14 @@ def runs(name):
 
 def info(name, lang="en", system="linux", theme="light"):
     conf = apps.get(name) or flask.abort(404)
-    entity = wikidata(conf["qid"]) if conf.get("qid") else {"labels": {}, "descriptions": {}, "claims": {}}  # not on wikidata: apps.yml only
-    text = lambda kind: next((t[l]["value"] for t in [entity[kind]] for l in (lang, "mul", "en", *t) if l in t), "")  # mul = wikidata's "same in every language"
-    def claims(prop):
-        found = sorted(entity["claims"].get(prop, []), key=lambda c: c["rank"] != "preferred")
-        return [c["mainsnak"]["datavalue"]["value"] for c in found if c["rank"] != "deprecated" and "datavalue" in c["mainsnak"]]
-    commons = lambda prop, width=1600: COMMONS + urllib.parse.quote(claims(prop)[0].replace(" ", "_")) + f"?width={width}" if claims(prop) else None
+    qid = conf.get("qid")  # none: not on wikidata, apps.yml only
+    entity, claims = item(qid), lambda prop: values(qid, prop)
+    text = lambda kind: next((t[l] for t in [entity[kind]] for l in (lang, "mul", "en", *t) if l in t), "")  # mul = wikidata's "same in every language"
     slogan = conf.get("slogan") or {}  # one for all languages, or {de: ..., en: ...} where wikidata lacks one
     return {"name": name, "qid": conf.get("qid"), "title": conf.get("title") or text("labels"),
             "slogan": slogan if isinstance(slogan, str) else slogan.get(lang) or text("descriptions") or slogan.get("en", ""),
-            "image": shot(name, system, theme, lang) or commons("P18"), # logo: wikidata's small icon before its logo, or what apps.yml says
-            "logo": None if conf.get("icon") is False else conf.get("icon") or commons("P8972", 256) or commons("P154", 256),
+            "image": shot(name, system, theme, lang) or commons(qid, "P18"), # logo: wikidata's small icon before its logo, or what apps.yml says
+            "logo": None if conf.get("icon") is False else conf.get("icon") or commons(qid, "P8972", 256) or commons(qid, "P154", 256),
             "homepage": next((u for u in [conf.get("homepage"), *claims("P856")] if str(u).startswith("http")), None),
             "dev": conf.get("dev") or next((d for d, qids in devs.items() if {v["id"] for v in claims("P178")} & set(qids)), None),
             "alternatives": next(("https://alternativeto.net/software/" + urllib.parse.quote(str(i), safe="") + "/" for i in [conf.get("alternativeto"), *claims("P9618")] if i), None),
@@ -114,15 +182,43 @@ def visitor():
     ua = flask.request.user_agent.string.lower()
     system = next((s for k, s in (("iphone", "ios"), ("ipad", "ios"), ("android", "android"), ("windows", "windows"), ("mac", "macos"), ("freebsd", "freebsd")) if k in ua), "linux")
     lang = (flask.request.accept_languages.best or "en")[:2].lower()
-    return lang if lang.isalpha() else "en", system
+    return lang if lang.isalpha() else "en", system, system if any(k in ua for k in ("iphone", "ipad", "android", "windows", "mac", "freebsd", "linux", "x11")) else ""  # the toggle: the recognised system, else all
 
 
 def show(**page):
-    lang, system = visitor()
-    get = "irm nstall.it | iex" if system == "windows" else "curl -L nstall.it | sh"  # nstall itself
-    return flask.render_template_string(PAGE, lang=lang, system=system, get=get, runs=runs, code=source, icons={s: COMMONS + f + "?width=96" for s, f in ICONS.items()}, paid=lambda n: {True: "paid", "freemium": "freemium"}.get(apps[n].get("paid"), ""), cart=basket(), systems=SYSTEMS,
-                                        chosen=system if any(k in flask.request.user_agent.string.lower() for k in ("iphone", "ipad", "android", "windows", "mac", "freebsd", "linux", "x11")) else "",  # toggle: the recognised system, else all
-                                        t=lambda s: DE.get(s, s) if lang == "de" else s, **page)
+    """a page, rendered once per address and kind of visitor (language, system, cart) and kept until the next refresh"""
+    lang, system, chosen = visitor()
+    key = flask.request.path, lang, system, chosen, *basket()
+    if key not in PAGES:
+        if len(PAGES) > 2000:  # every language times every cart: not without end
+            PAGES.clear()
+        get = "irm nstall.it | iex" if system == "windows" else "curl -L nstall.it | sh"  # nstall itself
+        PAGES[key] = flask.render_template(PAGE, lang=lang, system=system, get=get, runs=runs, code=source, icons=ICONS, paid=lambda n: {True: "paid", "freemium": "freemium"}.get(apps[n].get("paid"), ""), cart=basket(), systems=SYSTEMS, chosen=chosen,
+                                           direct=lambda url: DATA["pictures"].get(url) or [url, 0, 0, ""],  # a picture straight from the image servers, with its size. unknown: as it is
+                                           t=lambda s: DE.get(s, s) if lang == "de" else s, **page)
+    return PAGES[key]
+
+
+@functools.lru_cache(maxsize=512)
+def squeeze(body):
+    """an answer's etag and its gzipped form, worked out once"""
+    return hashlib.md5(body).hexdigest(), gzip.compress(body, mtime=0)
+
+
+@app.after_request
+def quick(response):
+    """pages and api answers go out gzipped, with an etag (a browser that still has the answer gets an empty 304), and may be kept for 5 minutes"""
+    if response.status_code != 200 or response.direct_passthrough or flask.request.endpoint == "up":  # files look after themselves
+        return response
+    body = response.get_data()
+    etag, zipped = squeeze(body)
+    response.set_etag(etag, weak=True)
+    response.headers["Cache-Control"] = "no-cache" if not DATA["items"] else "public, max-age=300" if response.is_json else "private, max-age=300, stale-while-revalidate=3600"
+    response.vary.update(["Accept-Encoding"] if response.is_json else ["Accept-Encoding", "Accept-Language", "Cookie", "User-Agent"])  # a page is per visitor: the cart is a cookie
+    if flask.request.accept_encodings.quality("gzip") and len(zipped) < len(body):
+        response.set_data(zipped)
+        response.headers["Content-Encoding"] = "gzip"
+    return response.make_conditional(flask.request)
 
 
 def drift(seen, now, t):
@@ -142,13 +238,14 @@ def drift(seen, now, t):
 
 def watch():
     """every 6 hours: did wikidata change an installer id? what it said last is in watch.json, the only state there is"""
-    path = os.path.join("/data" if os.access("/data", os.W_OK) else app.root_path, "watch.json")
+    path = os.path.join(HOME, "watch.json")
     while True:
         time.sleep(60)  # not for a short-lived import
         try:
             ids = lambda e, p: sorted(c["mainsnak"]["datavalue"]["value"] for c in e.get("claims", {}).get(p, []) if c["rank"] != "deprecated" and "datavalue" in c["mainsnak"])
-            claims = everything()
-            now = {f"{n} {m}": ids(claims.get(a["qid"], {}), p) for n, a in apps.items() if a.get("qid") for m, p in PROPS.items()}
+            if time.time() - DATA["at"] > 3600:
+                raise RuntimeError("wikidata not reached for an hour, nothing to compare")
+            now = {f"{n} {m}": ids(item(a["qid"]), p) for n, a in apps.items() if a.get("qid") for m, p in PROPS.items()}
             seen = json.load(open(path)) if os.path.exists(path) else {}
             news = drift(seen, now, time.time())
             json.dump(seen, open(path, "w"))
@@ -159,9 +256,6 @@ def watch():
         except Exception:
             logging.exception("watch")
         time.sleep(6 * 3600)
-
-
-threading.Thread(target=watch, daemon=True).start()
 
 
 @app.route("/")
@@ -177,7 +271,7 @@ def index():
 @app.route("/<name>")
 @limiter.limit("70/minute, 1000/hour")
 def page(name):
-    lang, system = visitor()
+    lang, system, _ = visitor()
     light, dark = info(name, lang, system, "light"), info(name, lang, system, "dark")
     return show(apps=sorted(apps), a=light, dark=dark["image"], more=bool(light["dev"]) and len(by(light["dev"])) > 1)  # a developer page with one app is no page
 
@@ -255,7 +349,6 @@ def api_dev(dev):
 
 @app.route("/api/<name>")
 @limiter.limit("70/minute, 1000/hour")
-@cache.cached(query_string=True)
 def api(name):
     q = flask.request.args
     pick = lambda key, allowed, default: q.get(key) if q.get(key) in allowed else default
@@ -268,13 +361,15 @@ def api(name):
 
 @app.route("/shots/<path:path>")
 def shots(path):
-    return flask.send_from_directory(os.path.join(app.root_path, "shots"), path)
+    response = flask.send_from_directory(os.path.join(app.root_path, "shots"), path, max_age=365 * 86400 if flask.request.query_string else None)
+    response.cache_control.immutable = bool(flask.request.query_string)  # shot() puts the file's date behind the address
+    return response
 
 
 @app.route("/favicon.svg")
 @app.route("/nstall.svg")
 def favicon():
-    return flask.send_from_directory(app.root_path, "nstall.svg")
+    return flask.send_from_directory(app.root_path, "nstall.svg", max_age=7 * 86400)
 
 
 @app.route("/win", defaults={"script": "install.ps1"})
@@ -290,9 +385,10 @@ def up():
     return "OK", 200
 
 
-PAGE = """<!doctype html><html lang="{{ lang }}"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+PAGE = app.jinja_env.from_string("""<!doctype html><html lang="{{ lang }}"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{{ 'nstall ' + a.name if a else dev or 'nstall it.' }}</title><link rel="icon" href="/favicon.svg">
 <meta name="description" content="{{ a.slogan if a else t('on every platform the same') }}">
+<script type="speculationrules">{"prerender": [{"where": {"and": [{"href_matches": "/*"}, {"not": {"href_matches": "/cart/*"}}]}, "eagerness": "moderate"}]}</script>
 <style>
 :root { color-scheme: light dark; --fg: #111; --bg: #fff; --dim: #777; --p: #8c1ac4; --term: #f6f4f8cc; --rim: #fff; --shade: #0003 }
 @media (prefers-color-scheme: dark) { :root { --fg: #f5f5f7; --bg: #0b0b0d; --dim: #8b8b92; --p: #d05cf0; --term: #16161acc; --rim: #fff5; --shade: #000a } }
@@ -314,7 +410,7 @@ header button.on { color: var(--bg); background: var(--p); border-color: var(--p
   transform: rotateY(calc(var(--x, 0) * 6deg)) rotateX(calc(var(--y, 0) * -6deg)); transition: transform .18s ease-out }
 .glass::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; mix-blend-mode: soft-light;
   background: radial-gradient(60% 70% at calc(50% + var(--x, -.6) * 50%) calc(50% + var(--y, -.8) * 50%), #fffc, #fff0 70%) }
-.shot { display: block; max-width: min(90vw, 1460px); max-height: 72vh; border-radius: 18px }
+.shot { display: block; max-width: min(90vw, 1460px); max-height: 72vh; border-radius: 18px } img.shot { height: auto }  /* its width is set inline from the picture's size: room is kept before it loads */
 pre.shot { width: min(90vw, 1060px); box-sizing: border-box; margin: 0; padding: 2.2em 1.4em 2.6em; background: var(--term); text-align: left; font: clamp(1.1rem, 4.2vw, 3rem)/1.5 ui-monospace, monospace; overflow: hidden }
 pre.shot::before { content: "● ● ●"; display: block; font-size: .35em; color: var(--dim); margin: -3em 0 3em }
 pre b { color: var(--p) }
@@ -322,7 +418,7 @@ pre b { color: var(--p) }
 @keyframes breathe { from { scale: .97; opacity: .6 } to { scale: 1.05; opacity: .9 } }
 @media (prefers-reduced-motion: reduce) { .glow, body.shake { animation: none } .glass { transform: none } }
 h1 { font-size: clamp(3rem, 10vw, 7.5rem); line-height: 1; letter-spacing: -.045em; margin: .45em 0 .1em }
-h1 img { height: .78em; max-width: 1.3em; object-fit: contain; vertical-align: -.06em; margin-right: .16em }
+h1 img { height: .78em; width: auto; max-width: 1.3em; object-fit: contain; vertical-align: -.06em; margin-right: .16em }
 p { color: var(--dim); font-size: clamp(1.1rem, 2.6vw, 1.6rem); margin: 0 1em 1.4em }
 code, #add, #out { display: inline-block; font: 1.25rem ui-monospace, monospace; color: var(--p); border: 2px solid; border-radius: 99px; padding: .5em 1.3em; user-select: all }
 #add, #out { padding: .5em 0; width: 2.5em; margin-left: .5em; user-select: none } #add:hover, #out:hover { color: var(--bg); background: var(--p); border-color: var(--p) }
@@ -337,7 +433,7 @@ th { color: var(--dim); font-weight: 400 } td span { display: inline-flex; verti
 .os { display: flex; justify-content: center; align-items: center; gap: .6em; margin: 1.1em 0 1.3em; font-size: .9rem } .os span { font-family: ui-monospace, monospace }
 .os { color: var(--dim) } .os img, .os svg { height: 1.5em; width: 1.5em; object-fit: contain; opacity: .55 } .os svg { opacity: 1; vertical-align: middle }
 @media (prefers-color-scheme: dark) { .os img { filter: invert(1) } }
-td img { height: 2em; max-width: 4em; object-fit: contain; background: #fff; border-radius: 7px; padding: 3px }
+td img { height: 2em; width: auto; max-width: 4em; object-fit: contain; background: #fff; border-radius: 7px; padding: 3px }
 #help { position: fixed; inset: 0; z-index: 9; background: #000a; display: grid; place-items: center } #help[hidden], #toast[hidden] { display: none }
 #help div { background: var(--bg); border: 1px solid var(--dim); border-radius: 12px; padding: 20px 28px; display: grid; grid-template-columns: max-content max-content; gap: 8px 22px; text-align: left }
 #help b { color: var(--p); font-family: ui-monospace, monospace }
@@ -345,17 +441,17 @@ td img { height: 2em; max-width: 4em; object-fit: contain; background: #fff; bor
 </style>
 <header>{% for s in systems %}<button data-os="{{ s }}"{% if s == chosen %} class="on"{% endif %} title="{{ t('only apps for') }} {{ s }}">{{ s }}</button>{% endfor %}<button id="open" title="{{ t('only open source') }}"><svg viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8"/></svg></button><button id="pay" data-free="{{ t('free') }}" data-paid="{{ t('paid') }}" title="{{ t('all, free or paid') }}">$</button><input id="q" placeholder="/ {{ t('search') }}" aria-label="{{ t('search') }}" autocomplete="off">{% if cart %}<a id="cart" href="/cart" title="nstall {{ cart|join(' ') }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h3l3 12h10l3-8H7"/><circle cx="9" cy="20" r="1.3"/><circle cx="17" cy="20" r="1.3"/></svg>{{ cart|length }}</a>{% endif %}</header>
 {% macro dollar(n) %}{% if paid(n) %}<i class="{{ paid(n) }}" title="{{ t('paid' if paid(n) == 'paid' else 'free, with paid extras') }}">$</i>{% endif %}{% endmacro %}
-{% macro picture(cls) %}<picture>{% if dark != a.image %}<source media="(prefers-color-scheme: dark)" srcset="{{ dark }}">{% endif %}<img class="{{ cls }}" src="{{ a.image }}" alt="{{ a.title if cls else '' }}"></picture>{% endmacro %}
+{% macro picture(cls) %}{% set p = direct(a.image) %}<picture>{% if dark != a.image %}<source media="(prefers-color-scheme: dark)" srcset="{{ direct(dark).0 }}">{% endif %}<img class="{{ cls }}" src="{{ p.0 }}"{% if p.1 and dark == a.image %}{% set fit = "min(90vw, 1460px, %dpx, 72vh * %d / %d)"|format(p.1, p.1, p.2) %}{% if p.3 %} srcset="{{ p.3 }}" sizes="{{ fit }}"{% endif %} width="{{ p.1 }}" height="{{ p.2 }}"{% if cls %} style="width: {{ fit }}"{% endif %}{% endif %} fetchpriority="high" alt="{{ a.title if cls else '' }}"></picture>{% endmacro %}
 {% if a %}
 {% if a.image %}<div class="stage"><div class="glow">{{ picture('') }}</div><div class="glass">{{ picture('shot') }}</div></div>{% endif %}
-<h1>{% if a.logo %}<img src="{{ a.logo }}" alt="" onload="if (naturalWidth > 1.35 * naturalHeight) this.remove()">{% endif %}{{ a.title }}</h1><p>{{ a.slogan }}{{ dollar(a.name) }}{% if a.dev or a.homepage or a.alternatives %}<br>{% endif %}
+<h1>{% set l = direct(a.logo) %}{% if a.logo and not l.1 > 1.35 * l.2 %}<img src="{{ l.0 }}"{% if l.1 %} width="{{ l.1 }}" height="{{ l.2 }}"{% else %} onload="if (naturalWidth > 1.35 * naturalHeight) this.remove()"{% endif %} alt="">{% endif %}{{ a.title }}</h1><p>{{ a.slogan }}{{ dollar(a.name) }}{% if a.dev or a.homepage or a.alternatives %}<br>{% endif %}
 {% if a.dev and more %}<a href="/dev/{{ a.dev }}">{{ t('by') }} {{ a.dev }}</a>{% elif a.dev %}{{ t('by') }} {{ a.dev }} {% endif %}
 {% if a.homepage %}<a id="home" href="{{ a.homepage }}" target="_blank" rel="noopener">{{ t('website') }}</a>{% endif %}{% if a.source %}<a id="src" href="{{ a.source }}" target="_blank" rel="noopener" title="{{ t('open source') }}"><svg viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8"/></svg></a>{% endif %}{% if a.alternatives %}<a id="alt" href="{{ a.alternatives }}" target="_blank" rel="noopener">{{ t('alternatives') }}</a>{% endif %}</p>
-<p class="os">{% for s in a.os %}{% if icons[s] %}<img src="{{ icons[s] }}" alt="{{ s }}" title="{{ s }}">{% elif s == "android" %}<span title="android"><svg viewBox="0 0 24 14" fill="currentColor" fill-rule="evenodd" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><path stroke="none" d="M1 13.5a11 11 0 0 1 22 0zM7.5 7.6a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 0 0 0-2.4zm9 0a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 0 0 0-2.4z"/><path d="M6.3 3.6 4.4.8M17.7 3.6 19.6.8"/></svg></span>{% else %}<span>{{ s }}</span>{% endif %}{% endfor %}</p>
+<p class="os">{% for s in a.os %}{% if icons[s] %}<img src="{{ direct(icons[s]).0 }}" alt="{{ s }}" title="{{ s }}">{% elif s == "android" %}<span title="android"><svg viewBox="0 0 24 14" fill="currentColor" fill-rule="evenodd" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><path stroke="none" d="M1 13.5a11 11 0 0 1 22 0zM7.5 7.6a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 0 0 0-2.4zm9 0a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 0 0 0-2.4z"/><path d="M6.3 3.6 4.4.8M17.7 3.6 19.6.8"/></svg></span>{% else %}<span>{{ s }}</span>{% endif %}{% endfor %}</p>
 {% if system in a.os or "web" in a.os %}<code>nstall {{ a.name }}</code><a id="add" href="/cart/{{ a.name }}" title="{{ t('remove from cart' if a.name in cart else 'add to cart') }}">{{ '−' if a.name in cart else '+' }}</a>{% elif a.os %}<p>{{ t('only on') }} {{ a.os|join(', ') }}</p>{% endif %}
 {% elif about %}
 <h1>nstall</h1><p>{{ t('nstall wraps the installers every system already has.') }}</p>
-<table>{% for system, managers in about.items() %}<tr><th>{{ system }}</th><td>{% for m in managers %}<span title="{{ m.label }}">{% if m.logo %}<img src="{{ m.logo }}" alt="">{% endif %}{{ m.name }}</span>{% endfor %}</td></tr>{% endfor %}</table>
+<table>{% for system, managers in about.items() %}<tr><th>{{ system }}</th><td>{% for m in managers %}<span title="{{ m.label }}">{% if m.logo %}{% set l = direct(m.logo) %}<img src="{{ l.0 }}"{% if l.1 %} width="{{ l.1 }}" height="{{ l.2 }}"{% endif %} alt="">{% endif %}{{ m.name }}</span>{% endfor %}</td></tr>{% endfor %}</table>
 {% elif dev %}
 <h1>{{ t(dev) }}</h1><p>{{ apps|length }} {{ t('app' if apps|length == 1 else 'apps') }}</p>{% if command %}<code>{{ command }}</code>{% endif %}{% if listing %}<a id="add" href="/cart/set/{{ dev }}/add" title="{{ t('into the cart') }}">+</a><a id="out" href="/cart/set/{{ dev }}/remove" title="{{ t('out of the cart') }}">−</a>{% endif %}
 {% else %}
@@ -436,11 +532,20 @@ addEventListener("pointermove", e => {  // the glass follows the mouse
   s.style.setProperty("--x", f(e.clientX, r.left, r.width)); s.style.setProperty("--y", f(e.clientY, r.top, r.height))
 })
 </script>
-"""
+""")  # compiled once, not at every request
+
+if __name__ != "__main__" or len(sys.argv) == 1:  # the app. not ./nstall.py Q698: that asks wikidata once and is gone
+    try:
+        DATA = {**DATA, **json.load(open(os.path.join(HOME, "wikidata.json")))}  # what wikidata said before the restart: quick from the first page on
+    except (OSError, ValueError):
+        pass
+    threading.Thread(target=keep, daemon=True).start()
+    threading.Thread(target=watch, daemon=True).start()
+    DATA["items"] or READY.wait(20)  # the very first start has nothing on disk and waits for wikidata, but not forever
 
 if __name__ == "__main__":
     if len(sys.argv) > 1:  # ./nstall.py Q698: what wikidata proposes for apps.yml. review it before pasting
-        claims = wikidata(sys.argv[1])["claims"]
+        claims = next(iter(wikidata(sys.argv[1]).values()))["claims"]
         safe = re.compile(r"[A-Za-z0-9]([\w.+-]*[A-Za-z0-9])?(/[A-Za-z0-9]([\w.+-]*[A-Za-z0-9])?)?")  # nothing an installer could read as an option
         found = {m: [c["mainsnak"]["datavalue"]["value"] for c in sorted(claims.get(p, []), key=lambda c: c["rank"] != "preferred")
                      if c["rank"] != "deprecated" and "datavalue" in c["mainsnak"]] for m, p in sorted(PROPS.items())}

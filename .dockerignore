@@ -3,6 +3,7 @@
 .kamal
 .env
 watch.json
+wikidata.json*
 __pycache__
 *.sqlite
 *.db
