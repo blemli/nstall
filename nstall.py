@@ -19,7 +19,7 @@ PLATFORMS = {"macos": "brew mas", "windows": "scoop winget choco msstore", "linu
              "freebsd": "pkg", "android": "fdroid play", "ios": "appstore", "web": "web"}  # web: an app in the browser, its "package" is the address  # same order of preference as the cli
 SYSTEMS = tuple(PLATFORMS)
 LOGOS = {"brew": "Q11223506", "mas": "Q932688", "scoop": "Q116947690", "winget": "Q95225611", "choco": "Q16988239", "msstore": "Q135288", "snap": "Q22908866", "flatpak": "Q22661286",
-         "apt": "Q230724", "pacman": "Q69952", "dnf": "Q18851353", "apk": "Q51821718", "fdroid": "Q1386210", "play": "Q79576", "appstore": "Q368215", "github": "Q364"}  # the installers themselves, for /about
+         "apt": "Q230724", "pacman": "Q69952", "dnf": "Q18851353", "apk": "Q51821718", "fdroid": "Q1386210", "play": "Q79576", "appstore": "Q368215", "github": "Q364", "web": "Q466"}  # the installers themselves, for /about
 COMMONS = "https://commons.wikimedia.org/wiki/Special:FilePath/"
 KEPT = {"P18", "P8972", "P154", "P856", "P178", "P9618", "P1324", "P275", *PROPS.values()}  # the properties anything here reads. the rest of an item is not kept
 DE = {"on every platform the same": "auf jeder Plattform gleich", "only on": "nur für", "by": "von", "website": "Website", "alternatives": "Alternativen", "app": "App", "apps": "Apps",
