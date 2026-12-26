@@ -21,6 +21,7 @@ SYSTEMS = tuple(PLATFORMS)
 LOGOS = {"brew": "Q11223506", "mas": "Q932688", "scoop": "Q116947690", "winget": "Q95225611", "choco": "Q16988239", "msstore": "Q135288", "snap": "Q22908866", "flatpak": "Q22661286",
          "apt": "Q230724", "pacman": "Q69952", "dnf": "Q18851353", "apk": "Q51821718", "fdroid": "Q1386210", "play": "Q79576", "appstore": "Q368215", "github": "Q364", "web": "Q466"}  # the installers themselves, for /about
 COMMONS = "https://commons.wikimedia.org/wiki/Special:FilePath/"
+STEPS = (120, 250, 330, 960, 1280, 1920)  # the widths wikimedia's image servers hand out freely, also of a smaller original (https://w.wiki/GHai). an original itself, or any other width, is throttled: 429
 KEPT = {"P18", "P8972", "P154", "P856", "P178", "P9618", "P1324", "P275", *PROPS.values()}  # the properties anything here reads. the rest of an item is not kept
 DE = {"on every platform the same": "auf jeder Plattform gleich", "only on": "nur für", "by": "von", "website": "Website", "alternatives": "Alternativen", "app": "App", "apps": "Apps",
       "cart": "Warenkorb", "empty the cart": "Warenkorb leeren", "+ on an app puts it in here": "+ bei einer App legt sie hier hinein", "data": "Daten", "? for keys": "? für Tasten",
@@ -58,30 +59,32 @@ def commons(qid, prop, width=1600):
     return COMMONS + urllib.parse.quote(values(qid, prop)[0].replace(" ", "_")) + f"?width={width}" if values(qid, prop) else None
 
 
-def sizes(files, width):
-    """commons file names -> {name: (address on the image servers, width, height)} in about that width. 50 names per question"""
+def sizes(files):
+    """commons file names -> {name: (its thumbnail's address before the width, after the width, the original's width, height)}. 50 names per question"""
     found = {}
     for i in range(0, len(files), 50):
-        answer = ask("https://commons.wikimedia.org/w/api.php", action="query", prop="imageinfo", iiprop="url|size", iiurlwidth=width, titles="|".join("File:" + f for f in files[i:i + 50]))["query"]
+        answer = ask("https://commons.wikimedia.org/w/api.php", action="query", prop="imageinfo", iiprop="url|size", iiurlwidth=20, titles="|".join("File:" + f for f in files[i:i + 50]))["query"]
         alias = {n["to"]: n["from"] for n in answer.get("normalized", [])}  # commons may spell a name differently than it was asked
         for page in answer.get("pages", {}).values():
             for ii in page.get("imageinfo", []):
-                if ii.get("thumburl") and ii.get("width"):
-                    real = width if "/thumb/" in ii["thumburl"] else ii["width"]  # a picture smaller than asked for comes as it is
-                    found[alias.get(page["title"], page["title"])[5:]] = ii["thumburl"], real, round(real * ii["height"] / ii["width"])
+                head, cut, tail = ii.get("thumburl", "").rpartition("/20px-")  # the smallest thumbnail: the same address with another width is that thumbnail
+                if cut and ii.get("width") and ii.get("height"):
+                    grow = 3840 / ii["width"] if tail.split("?")[0].endswith(".svg.png") else 1  # a drawing is sharp in any size
+                    found[alias.get(page["title"], page["title"])[5:]] = head, tail, round(ii["width"] * grow), round(ii["height"] * grow)
     return found
 
 
 def direct(urls):
     """commons' redirecting addresses -> [address on the image servers, width, height, srcset]. the browser saves two redirects per picture and knows its size before it is there"""
-    steps = lambda width: (960, 1280, 1920) if width == 1600 else (width,)  # the big picture in three sizes: a phone loads a smaller one
     wanted = {u: (urllib.parse.unquote(u[len(COMMONS):u.rindex("?")]).replace("_", " "), int(u.rsplit("=", 1)[1])) for u in urls if u and u.startswith(COMMONS)}
-    asked = {w: sizes(sorted({f for f, width in wanted.values() if w in steps(width)}), w) for w in sorted({w for _, width in wanted.values() for w in steps(width)})}
-    found = {}
+    known, found = sizes(sorted({name for name, _ in wanted.values()})), {}
     for url, (name, width) in wanted.items():
-        hits = sorted({asked[w][name] for w in steps(width) if name in asked[w]}, key=lambda hit: hit[1])
-        if hits:
-            found[url] = [*hits[-1], ", ".join(f"{src} {w}w" for src, w, _ in hits) if len(hits) > 1 else ""]
+        if name in known:
+            head, tail, w, h = known[name]
+            steps = [s for s in STEPS if s >= min(width, 960)]  # the big picture in up to three sizes: a phone loads a smaller one
+            steps = [s for i, s in enumerate(steps) if not i or width == 1600 and steps[i - 1] < w]  # none bigger than the first that holds the whole original: more bytes, nothing more to see
+            shown = min(w, steps[-1])  # never shown bigger than the original is
+            found[url] = [f"{head}/{steps[-1]}px-{tail}", shown, round(shown * h / w), ", ".join(f"{head}/{s}px-{tail} {s}w" for s in steps) if len(steps) > 1 else ""]
     return found
 
 
