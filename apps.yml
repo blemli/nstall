@@ -234,7 +234,6 @@ gh:
 bruno:
   qid: Q131925635
   paid: freemium
-  icon: https://raw.githubusercontent.com/usebruno/bruno/main/assets/images/logo-transparent.png
   packages:
     brew: --cask bruno
     choco: bruno
@@ -268,13 +267,8 @@ paletro:
   packages:
     brew: --cask paletro
 yoink:
-  title: Yoink
+  qid: Q138862986
   paid: true
-  homepage: https://eternalstorms.at/yoink/mac/
-  alternativeto: yoink
-  slogan:
-    en: shelf for drag and drop
-    de: Ablage für Drag and Drop
   packages:
     appstore: '1260915283'
     brew: --cask yoink
@@ -445,7 +439,6 @@ pingen:
     web: https://app.pingen.com
 pdf24:
   qid: Q16529629
-  homepage: https://www.pdf24.org
   packages:
     choco: pdf24
     msstore: xpfd51h3vqzfm0
